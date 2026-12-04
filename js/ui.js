@@ -184,12 +184,18 @@
     const THEME_EMO = {
       ocean: [['🐠', '🐟', '⭐'], ['🐬', '🐠'], ['🐡', '🐟', '🐚'], ['⭐', '🐠', '🐬']],
       sunset: [['☀️', '🧡', '✨'], ['🌟', '💛'], ['🌅', '⭐', '🧡'], ['✨', '💖']],
-      forest: [['🍃', '🌸', '🦋'], ['🌼', '🍀'], ['🍄', '🍃', '🌷'], ['🦋', '✨', '🍀']]
+      forest: [['🍃', '🌸', '🦋'], ['🌼', '🍀'], ['🍄', '🍃', '🌷'], ['🦋', '✨', '🍀']],
+      winter: [['❄️', '⛄', '✨'], ['❄️', '🧊'], ['☃️', '❄️', '⭐'], ['🐧', '❄️', '✨']],
+      spring: [['🌸', '🌷', '🦋'], ['🌼', '🐝'], ['🌈', '🌸', '🌻'], ['🦋', '✨', '🌷']],
+      summer: [['☀️', '🍦', '✨'], ['🌊', '🐚'], ['🏖️', '⭐', '🍉'], ['😎', '☀️', '🍦']],
+      autumn: [['🍂', '🍁', '✨'], ['🎃', '🍂'], ['🍁', '🌰', '🍄'], ['🐿️', '🍂', '⭐']]
     };
+    const SEASON_RUSH = { winter: ['❄️', '✨', '❄️', '⭐'], spring: ['🌸', '🌷', '🌼', '🦋'], summer: ['☀️', '✨', '🍦', '⭐'], autumn: ['🍂', '🍁', '🍂', '🌰'] };
     burst(innerWidth / 2, innerHeight * 0.3, 18 + t * 8, 120 + t * 30, THEME_EMO[th] ? pickNew('emo_' + th, THEME_EMO[th]) : pickNew('emo', [null, ['⭐', '✨'], ['🎉', '✨'], ['💥', '⭐'], null]));
     if (th === 'ocean') bubbleUp(10 + t * 8);
     else if (th === 'sunset') themeRush(8 + t * 6, 'up', ['✨', '🧡', '⭐', '💛', '🌟']);
     else if (th === 'forest') themeRush(10 + t * 7, 'down', ['🍃', '🍂', '🌸', '🍁', '🍀']);
+    else if (SEASON_RUSH[th]) themeRush(10 + t * 7, th === 'summer' ? 'up' : 'down', SEASON_RUSH[th]);
     confetti(t === 0 ? 18 : t === 1 ? 45 : t === 2 ? 90 : 140);
     if (t >= 2 || milestone) { const sc = document.getElementById('lessonScreen'); if (sc) { sc.classList.remove('quake'); void sc.offsetWidth; sc.classList.add('quake'); } }
     if (t >= 3) fireworks(milestone ? 6 : 3);
@@ -422,6 +428,48 @@
     [[30, 24], [52, 32]].forEach(([top, dur], i) => { h += '<span class="fo-bfly" style="top:' + top + '%;animation-duration:' + dur + 's;animation-delay:-' + (i * 11) + 's"><span>🦋</span></span>'; });
     h += '<span class="fo-ground" style="left:12%">🍄</span><span class="fo-ground" style="left:40%">🌼</span><span class="fo-ground" style="left:74%">🍄</span><span class="fo-ground" style="left:88%">🌷</span>';
     h += '<span class="fo-bunny"><span>🐇</span></span>';
+    return h;
+  };
+
+  /* ---- the four seasons ---- */
+  const fallers = (list, cls) => list.map((e, i) => '<span class="' + cls + '" style="left:' + (2 + (i * 97 / list.length)).toFixed(1) + '%;animation-duration:' + rnd(10, 18).toFixed(1) + 's;animation-delay:-' + rnd(0, 18).toFixed(1) + 's">' + e + '</span>').join('');
+  const clouds = (rows) => rows.map(([top, w, dur], i) => '<i class="ss-cloud se-cloud" style="top:' + top + '%;width:' + w + 'px;animation-duration:' + dur + 's;animation-delay:-' + (i * 15) + 's"></i>').join('');
+  const walker = (e, dur) => '<span class="se-walk" style="animation-duration:' + dur + 's"><span>' + e + '</span></span>';
+  const ground = (items) => items.map(([e, x]) => '<span class="fo-ground" style="left:' + x + '%">' + e + '</span>').join('');
+  SCENES.winter = function () {
+    let h = '';
+    for (let i = 0; i < 40; i++) { const s = rnd(3, 9).toFixed(1); h += '<i class="wi-snow" style="left:' + rnd(0, 100).toFixed(1) + '%;width:' + s + 'px;height:' + s + 'px;animation-duration:' + rnd(7, 16).toFixed(1) + 's,' + rnd(2, 4).toFixed(1) + 's;animation-delay:-' + rnd(0, 16).toFixed(1) + 's,0s"></i>'; }
+    h += '<svg class="fo-trees far" viewBox="0 0 1200 100" preserveAspectRatio="none">' + pineRow('#94b3d1', 14, 50, 90, 7) + '</svg>';
+    h += '<svg class="fo-trees mid" viewBox="0 0 1200 100" preserveAspectRatio="none">' + pineRow('#2f5d7c', 9, 60, 98, 31) + '</svg>';
+    h += '<svg class="se-hill" viewBox="0 0 400 60" preserveAspectRatio="none"><path d="M0 26 Q90 4 200 22 T400 18 V60 H0Z" fill="#ffffff"/><path d="M0 40 Q110 26 230 38 T400 34 V60 H0Z" fill="#e0f2fe"/></svg>';
+    h += fallers(['❄️', '❄️', '❄️', '❄️', '❄️', '❄️', '❄️'], 'fo-leaf se-flake');
+    h += ground([['⛄', 14], ['🎄', 74], ['🎁', 84]]) + walker('🐧', 30);
+    return h;
+  };
+  SCENES.spring = function () {
+    let h = '<div class="sp-rainbow"></div>' + clouds([[10, 120, 70], [22, 90, 55], [6, 70, 48]]);
+    h += '<svg class="se-hill" style="height:26%" viewBox="0 0 400 100" preserveAspectRatio="none"><path d="M0 40 Q100 0 210 30 T400 20 V100 H0Z" fill="#86efac"/><path d="M0 64 Q120 40 240 60 T400 54 V100 H0Z" fill="#4ade80"/></svg>';
+    h += fallers(['🌸', '🌸', '🌸', '💮', '🌸', '🌸', '💮', '🌸'], 'fo-leaf se-petal');
+    [[30, 24, '🦋'], [48, 30, '🐝'], [38, 36, '🦋']].forEach(([top, dur, e], i) => { h += '<span class="fo-bfly" style="top:' + top + '%;animation-duration:' + dur + 's;animation-delay:-' + (i * 9) + 's"><span>' + e + '</span></span>'; });
+    h += ground([['🌷', 6], ['🌼', 20], ['🌻', 34], ['🌷', 52], ['🌸', 66], ['🌼', 80], ['🌷', 92]]) + walker('🐣', 34);
+    return h;
+  };
+  SCENES.summer = function () {
+    let h = '<div class="su-sun"><div class="su-rays"></div></div>' + clouds([[12, 110, 80], [26, 80, 60]]);
+    [[16, 22], [24, 28]].forEach(([top, dur], i) => { h += '<svg class="ss-bird" style="top:' + top + '%;animation-duration:' + dur + 's;animation-delay:-' + (i * 8) + 's" viewBox="0 0 40 20"><path d="M2 12 Q10 2 20 12 Q30 2 38 12" stroke="#334155" stroke-width="3" fill="none" stroke-linecap="round"/></svg>'; });
+    h += '<svg class="oc-surface su-wave" viewBox="0 0 1200 60" preserveAspectRatio="none"><path d="M0 30 Q150 0 300 30 T600 30 T900 30 T1200 30 V60 H0Z" fill="#0ea5e9"/></svg>';
+    h += '<svg class="oc-surface su-wave2" viewBox="0 0 1200 60" preserveAspectRatio="none"><path d="M0 30 Q150 10 300 30 T600 30 T900 30 T1200 30 V60 H0Z" fill="rgba(255,255,255,.55)"/></svg>';
+    h += '<span class="su-boat">⛵</span>';
+    h += ground([['⛱️', 10], ['🏖️', 30], ['🍦', 58], ['🐚', 72], ['🍉', 86]]) + walker('🦀', 26);
+    return h;
+  };
+  SCENES.autumn = function () {
+    let h = clouds([[10, 120, 75], [20, 90, 60]]);
+    h += '<svg class="fo-trees far" viewBox="0 0 1200 100" preserveAspectRatio="none">' + pineRow('#f59e0b', 14, 50, 90, 7) + '</svg>';
+    h += '<svg class="fo-trees mid" viewBox="0 0 1200 100" preserveAspectRatio="none">' + pineRow('#c2410c', 9, 60, 98, 31) + '</svg>';
+    h += '<svg class="fo-trees near" viewBox="0 0 1200 100" preserveAspectRatio="none">' + pineRow('#7c2d12', 7, 55, 95, 59) + '</svg>';
+    h += fallers(['🍂', '🍁', '🍂', '🍁', '🍂', '🍁', '🍂', '🍁', '🍂'], 'fo-leaf');
+    h += ground([['🎃', 10], ['🍄', 30], ['🌰', 50], ['🎃', 78]]) + walker('🐿️', 22);
     return h;
   };
 

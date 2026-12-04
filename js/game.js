@@ -167,7 +167,11 @@
     { id: 'theme_dark', e: '🌙', n: 'מצב לילה', d: 'ערכת צבעים כהה', price: 100, kind: 'theme' },
     { id: 'theme_ocean', e: '🌊', n: 'אוקיינוס', d: 'עולם תת־ימי חי: דגים, בועות ואצות 🐠', price: 100, kind: 'theme' },
     { id: 'theme_sunset', e: '🌅', n: 'שקיעה', d: 'שקיעה בוערת: שמש, כוכבים, עננים וציפורים 🌅', price: 100, kind: 'theme' },
-    { id: 'theme_forest', e: '🌲', n: 'יער', d: 'יער קסום: עלים נושרים, גחליליות ופרפרים 🌲', price: 100, kind: 'theme' }
+    { id: 'theme_forest', e: '🌲', n: 'יער', d: 'יער קסום: עלים נושרים, גחליליות ופרפרים 🌲', price: 100, kind: 'theme' },
+    { id: 'theme_winter', e: '❄️', n: 'חורף', d: 'שלג יורד, איש שלג ופינגווין מחליק ⛄', price: 150, kind: 'theme' },
+    { id: 'theme_spring', e: '🌸', n: 'אביב', d: 'פריחה, פרפרים, דבורים וקשת בענן 🌈', price: 150, kind: 'theme' },
+    { id: 'theme_summer', e: '☀️', n: 'קיץ', d: 'שמש, ים, גלים, שחפים וגלידה 🍦', price: 150, kind: 'theme' },
+    { id: 'theme_autumn', e: '🍂', n: 'סתיו', d: 'עלים כתומים נושרים, דלעות וסנאי קופץ 🐿️', price: 150, kind: 'theme' }
   ];
 
   /* ---------- skins: from chests, or earned with a streak ---------- */
