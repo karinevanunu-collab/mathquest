@@ -1,0 +1,368 @@
+/* ============================================================
+   game.js — player state, progression, rewards (saved locally)
+   ============================================================ */
+(function (G) {
+  'use strict';
+  const MQ = G.MQ;
+  const KEY = 'mathquest_save_v1';
+  const MAX_LVL = 5, LESSONS_PER_LVL = 2, LESSON_LEN = 8, GOAL_GEMS = 100;
+
+  const today = (t) => { const d = t ? new Date(t) : new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const dayDiff = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 86400000);
+
+  function fresh() {
+    return {
+      v: 1, name: '', created: Date.now(), onboarded: false, placementDone: false,
+      xp: 0, gems: 50, streak: 0, bestStreak: 0, lastDay: null, freezes: 0, dailyGoal: 50,
+      history: {}, skills: {}, unlockedWorlds: ['w1'], startWorld: 'w1', curV: 2,
+      stats: { lessons: 0, perfect: 0, correct: 0, answered: 0, bestCombo: 0, lightningBest: 0, lightningRuns: 0, golds: 0, reviews: 0, chests: 0 },
+      mistakes: [], quests: null, ach: {}, owned: ['hat_none', 'theme_light'], hat: 'hat_none', theme: 'theme_light',
+      boostUntil: 0, sound: true, lastFreezeUsed: null, reports: [], combo: 0, skin: 'skin_classic', goalDay: null
+    };
+  }
+
+  let S = load();
+  function load() {
+    try { const raw = localStorage.getItem(KEY); if (raw) return Object.assign(fresh(), migrate(JSON.parse(raw))); } catch (e) { /* ignore */ }
+    return fresh();
+  }
+  // saves from before grades א'–ד' existed: keep the player where they were (from כיתה ה'), and open the new early grades
+  function migrate(o) {
+    if (o && !o.curV) {
+      const was = Array.isArray(o.unlockedWorlds) ? o.unlockedWorlds : ['w5'];
+      o.unlockedWorlds = ['w1', 'w2', 'w3', 'w4'].concat(was.filter((w) => !/^w[1-4]$/.test(w)));
+      o.startWorld = o.startWorld || 'w5';
+      o.curV = 2;
+    }
+    return o;
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } }
+
+  /* ---------- levels ---------- */
+  const lvlStart = (L) => 50 * L * (L - 1);       // L1:0, L2:100, L3:300, L4:600 ...
+  function playerLevel(xp) { let L = 1; while (lvlStart(L + 1) <= xp) L++; return L; }
+
+  /* ---------- skills / worlds ---------- */
+  const sk = (id) => (S.skills[id] = S.skills[id] || { lvl: 0, prog: 0, correct: 0, total: 0 });
+  const skillsOf = (w) => MQ.SKILLS.filter((s) => s.world === w);
+  function worldUnlocked(w) {
+    const i = MQ.WORLDS.findIndex((x) => x.id === w);
+    if (i === 0 || S.unlockedWorlds.includes(w)) return true;
+    return skillsOf(MQ.WORLDS[i - 1].id).every((s) => sk(s.id).lvl >= 1);
+  }
+  function skillUnlocked(id) {
+    const s = MQ.skillById[id];
+    if (!worldUnlocked(s.world)) return false;
+    const list = skillsOf(s.world); const i = list.findIndex((x) => x.id === id);
+    if (sk(id).lvl > 0) return true;
+    // grades before the one the player started from: every topic is open for free practice
+    const wi = MQ.WORLDS.findIndex((x) => x.id === s.world), from = MQ.WORLDS.findIndex((x) => x.id === S.startWorld);
+    if (from > 0 && wi < from) return true;
+    return i === 0 || sk(list[i - 1].id).lvl >= 1;
+  }
+  function worldProgress(w) { const l = skillsOf(w); return l.reduce((a, s) => a + Math.min(sk(s.id).lvl, MAX_LVL), 0) / (l.length * MAX_LVL); }
+  function currentSkill() {
+    // start from the grade the player chose; earlier grades stay open for practice
+    const from = Math.max(0, MQ.WORLDS.findIndex((w) => w.id === S.startWorld));
+    const mine = MQ.SKILLS.filter((s) => MQ.WORLDS.findIndex((w) => w.id === s.world) >= from);
+    for (const s of mine) if (skillUnlocked(s.id) && sk(s.id).lvl === 0) return s.id;
+    for (const s of mine) if (skillUnlocked(s.id) && sk(s.id).lvl < MAX_LVL) return s.id;
+    for (const s of MQ.SKILLS) if (skillUnlocked(s.id) && sk(s.id).lvl === 0) return s.id;
+    for (const s of MQ.SKILLS) if (skillUnlocked(s.id) && sk(s.id).lvl < MAX_LVL) return s.id;
+    return null;
+  }
+
+  /* ---------- streak ---------- */
+  function refreshStreak() {
+    const t = today();
+    if (!S.lastDay || S.streak === 0) return;
+    const gap = dayDiff(S.lastDay, t);
+    if (gap <= 1) return;
+    const missed = gap - 1;
+    if (S.freezes >= missed) { S.freezes -= missed; S.lastDay = today(Date.now() - 86400000); S.lastFreezeUsed = t; }
+    else S.streak = 0;
+    save();
+  }
+  function touchStreak() {
+    const t = today();
+    if (S.lastDay === t) return false;
+    const gap = S.lastDay ? dayDiff(S.lastDay, t) : 99;
+    S.streak = gap === 1 ? S.streak + 1 : 1;
+    S.lastDay = t;
+    S.bestStreak = Math.max(S.bestStreak, S.streak);
+    return true;
+  }
+
+  /* ---------- quests ---------- */
+  const QUEST_POOL = [
+    { id: 'correct', e: '✅', t: (n) => 'ענו נכון על ' + n + ' שאלות', n: [15, 25, 35], g: 15 },
+    { id: 'lessons', e: '📚', t: (n) => 'סיימו ' + n + ' שיעורים', n: [2, 3], g: 20 },
+    { id: 'combo', e: '🔥', t: (n) => 'הגיעו לקומבו של ' + n, n: [6, 8, 10], g: 20 },
+    { id: 'perfect', e: '💯', t: () => 'סיימו שיעור בלי אף טעות', n: [1], g: 20 },
+    { id: 'xp', e: '⭐', t: (n) => 'צברו ' + n + ' XP', n: [60, 100, 150], g: 15 },
+    { id: 'lightning', e: '⚡', t: (n) => 'השיגו ' + n + ' נקודות בריצת בזק', n: [8, 12], g: 25 },
+    { id: 'levelup', e: '🆙', t: () => 'העלו נושא אחד ברמה', n: [1], g: 20 }
+  ];
+  function ensureQuests() {
+    const t = today();
+    if (S.quests && S.quests.date === t) return;
+    const R = MQ.makeRng(parseInt(t.replace(/-/g, ''), 10));
+    const pick = R.shuffle(QUEST_POOL).slice(0, 3);
+    S.quests = { date: t, chest: false, list: pick.map((q) => { const n = R.pick(q.n); return { id: q.id, n, p: 0, done: false }; }) };
+    save();
+  }
+  function questInfo(q) { const d = QUEST_POOL.find((x) => x.id === q.id); return { e: d.e, text: d.t(q.n), gems: d.g }; }
+  function bumpQuest(id, amount, isMax) {
+    ensureQuests();
+    const out = [];
+    for (const q of S.quests.list) {
+      if (q.id !== id || q.done) continue;
+      q.p = isMax ? Math.max(q.p, amount) : q.p + amount;
+      if (q.p >= q.n) { q.p = q.n; q.done = true; const g = questInfo(q).gems; S.gems += g; out.push({ type: 'quest', text: questInfo(q).text, gems: g }); }
+    }
+    if (!S.quests.chest && S.quests.list.every((q) => q.done)) { S.quests.chest = true; S.gems += 40; S.stats.chests++; out.push({ type: 'chest', gems: 40 }); }
+    return out;
+  }
+
+  /* ---------- achievements ---------- */
+  const ACH = [
+    { id: 'first', e: '🐣', n: 'צעד ראשון', d: 'סיימו שיעור ראשון', ok: () => S.stats.lessons >= 1, g: 10 },
+    { id: 'l10', e: '📘', n: 'תלמיד חרוץ', d: '10 שיעורים', ok: () => S.stats.lessons >= 10, g: 30 },
+    { id: 'l50', e: '📚', n: 'תולעת ספרים', d: '50 שיעורים', ok: () => S.stats.lessons >= 50, g: 80 },
+    { id: 'l150', e: '🏛️', n: 'פרופסור', d: '150 שיעורים', ok: () => S.stats.lessons >= 150, g: 200 },
+    { id: 's3', e: '🔥', n: 'מתחמם', d: 'רצף של 3 ימים', ok: () => S.bestStreak >= 3, g: 20 },
+    { id: 's7', e: '🌋', n: 'שבוע בוער', d: 'רצף של 7 ימים', ok: () => S.bestStreak >= 7, g: 50 },
+    { id: 's30', e: '☄️', n: 'בלתי ניתן לעצירה', d: 'רצף של 30 ימים', ok: () => S.bestStreak >= 30, g: 200 },
+    { id: 'c10', e: '⚡', n: 'קומבו 10', d: '10 נכונות ברצף', ok: () => S.stats.bestCombo >= 10, g: 20 },
+    { id: 'c25', e: '🌪️', n: 'סופת קומבו', d: '25 נכונות ברצף', ok: () => S.stats.bestCombo >= 25, g: 60 },
+    { id: 'c50', e: '🚀', n: 'מכונת דיוק', d: '50 נכונות ברצף', ok: () => S.stats.bestCombo >= 50, g: 150 },
+    { id: 'p1', e: '💯', n: 'מושלם', d: 'שיעור בלי טעויות', ok: () => S.stats.perfect >= 1, g: 15 },
+    { id: 'p20', e: '🎯', n: 'צלף', d: '20 שיעורים מושלמים', ok: () => S.stats.perfect >= 20, g: 80 },
+    { id: 'x1k', e: '⭐', n: '1,000 XP', d: 'צברו 1,000 נקודות', ok: () => S.xp >= 1000, g: 30 },
+    { id: 'x5k', e: '🌟', n: '5,000 XP', d: 'צברו 5,000 נקודות', ok: () => S.xp >= 5000, g: 100 },
+    { id: 'x20k', e: '💫', n: '20,000 XP', d: 'צברו 20,000 נקודות', ok: () => S.xp >= 20000, g: 300 },
+    { id: 'g1', e: '👑', n: 'נושא זהב', d: 'נושא ברמה 5', ok: () => S.stats.golds >= 1, g: 40 },
+    { id: 'g10', e: '🏆', n: 'אוסף זהב', d: '10 נושאים בזהב', ok: () => S.stats.golds >= 10, g: 150 },
+    { id: 'z10', e: '⚡', n: 'ברק', d: '10 נקודות בריצת בזק', ok: () => S.stats.lightningBest >= 10, g: 25 },
+    { id: 'z20', e: '🌩️', n: 'סערה', d: '20 נקודות בריצת בזק', ok: () => S.stats.lightningBest >= 20, g: 80 },
+    { id: 'a500', e: '🧠', n: '500 תשובות נכונות', d: 'ענו נכון 500 פעמים', ok: () => S.stats.correct >= 500, g: 60 },
+    { id: 'rev', e: '💪', n: 'לומד מטעויות', d: 'סיימו 5 תרגולי חיזוק', ok: () => S.stats.reviews >= 5, g: 40 }
+  ].concat(MQ.WORLDS.map((w) => ({ id: 'w_' + w.id, e: w.emoji, n: 'סיימתי את ' + w.name, d: 'כל הנושאים בעולם ברמה 1+', ok: () => skillsOf(w.id).every((s) => sk(s.id).lvl >= 1), g: 50 })));
+  function checkAch() {
+    const out = [];
+    for (const a of ACH) if (!S.ach[a.id] && a.ok()) { S.ach[a.id] = Date.now(); S.gems += a.g; out.push({ type: 'ach', a }); }
+    return out.concat(checkStreakSkins());
+  }
+
+  /* ---------- shop ---------- */
+  const SHOP = [
+    { id: 'freeze', e: '🧊', n: 'הקפאת רצף', d: 'שומרת על הרצף ביום שלא תרגלת (עד 2)', price: 50, kind: 'consumable' },
+    { id: 'boost', e: '⏫', n: 'בוסט XP כפול', d: '15 דקות של נקודות כפולות', price: 80, kind: 'consumable' },
+    { id: 'hat_party', e: '🥳', n: 'כובע מסיבה', d: 'לפאי', price: 60, kind: 'hat' },
+    { id: 'hat_glasses', e: '😎', n: 'משקפי שמש', d: 'לפאי', price: 90, kind: 'hat' },
+    { id: 'hat_cap', e: '🧢', n: 'כובע מצחייה', d: 'לפאי', price: 120, kind: 'hat' },
+    { id: 'hat_grad', e: '🎓', n: 'כובע סיום', d: 'לפאי', price: 200, kind: 'hat' },
+    { id: 'hat_wizard', e: '🧙', n: 'כובע קוסם', d: 'לפאי', price: 300, kind: 'hat' },
+    { id: 'hat_crown', e: '👑', n: 'כתר מלכותי', d: 'לפאי', price: 500, kind: 'hat' },
+    { id: 'theme_dark', e: '🌙', n: 'מצב לילה', d: 'ערכת צבעים כהה', price: 100, kind: 'theme' },
+    { id: 'theme_ocean', e: '🌊', n: 'אוקיינוס', d: 'עולם תת־ימי חי: דגים, בועות ואצות 🐠', price: 100, kind: 'theme' },
+    { id: 'theme_sunset', e: '🌅', n: 'שקיעה', d: 'שקיעה בוערת: שמש, כוכבים, עננים וציפורים 🌅', price: 100, kind: 'theme' },
+    { id: 'theme_forest', e: '🌲', n: 'יער', d: 'יער קסום: עלים נושרים, גחליליות ופרפרים 🌲', price: 100, kind: 'theme' }
+  ];
+
+  /* ---------- skins: from chests, or earned with a streak ---------- */
+  const RARITY = {
+    common: { n: 'רגיל', c: '#64748b' }, rare: { n: 'נדיר', c: '#2563eb' },
+    epic: { n: 'אפי', c: '#9333ea' }, legendary: { n: 'אגדי', c: '#ea580c' }, mythic: { n: 'מיתי', c: '#ca8a04' },
+    creator: { n: 'יוצר', c: 'linear-gradient(90deg,#16a34a,#0ea5e9,#a855f7)' }
+  };
+  /* secret skins: never in chests, never shown to anyone who doesn't own them.
+     Only a hash of the code is kept here (FNV-1a of the code in capitals, no spaces). */
+  const SECRET_CODES = { d3293b78: 'skin_creator' };
+  function codeHash(str) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h.toString(16).padStart(8, '0');
+  }
+  function redeemCode(code) {
+    const id = SECRET_CODES[codeHash(String(code || '').toUpperCase().replace(/\s+/g, ''))];
+    if (!id) return { ok: false, msg: 'הקוד לא נכון 🤔' };
+    if (S.owned.includes(id)) return { ok: false, msg: 'כבר יש לך אותו בתיק 🎒', skin: id };
+    S.owned.push(id); S.skin = id; save();
+    return { ok: true, skin: id };
+  }
+  const SKIN_INFO = [
+    { id: 'skin_mint', n: 'פאי מנטה', d: 'ירוק רענן', r: 'common', value: 60 },
+    { id: 'skin_sky', n: 'פאי תכלת', d: 'כחול שמיים', r: 'common', value: 60 },
+    { id: 'skin_pink', n: 'פאי ורוד', d: 'ורוד מתוק', r: 'common', value: 60 },
+    { id: 'skin_orange', n: 'פאי כתום', d: 'כתום אנרגטי', r: 'common', value: 60 },
+    { id: 'skin_red', n: 'פאי אדום', d: 'אדום לוהט', r: 'rare', value: 120 },
+    { id: 'skin_ninja', n: 'פאי נינג׳ה', d: 'שחור עם סרט אדום ⚔️', r: 'rare', value: 160 },
+    { id: 'skin_ghost', n: 'פאי רוח רפאים', d: 'שקוף ומרחף 👻', r: 'epic', value: 300 },
+    { id: 'skin_ice', n: 'פאי קרח', d: 'קפוא ונוצץ ❄️', r: 'epic', value: 300 },
+    { id: 'skin_robot', n: 'פאי רובוט', d: 'מתכת, ברגים ואנטנה מהבהבת 🤖', r: 'legendary', value: 600 },
+    { id: 'skin_fire', n: 'פאי אש', d: 'עם להבה בוערת על הראש 🔥', r: 'legendary', value: 600 },
+    // streak-only (never in chests)
+    { id: 'skin_galaxy', n: 'פאי גלקסיה', d: 'חלל עם כוכבים מנצנצים 🌌', r: 'mythic', streak: 50 },
+    { id: 'skin_rainbow', n: 'פאי קשת', d: 'צבעי הקשת מסתובבים 🌈', r: 'mythic', streak: 75 },
+    { id: 'skin_gold', n: 'פאי זהב', d: 'זהב טהור עם ברק — הכי נדיר! ✨', r: 'mythic', streak: 100 },
+    // secret: only with the creator's code (see SECRET_CODES)
+    { id: 'skin_creator', n: 'פאי היוצר', d: 'המתכנת שבנה את המשחק 💻', r: 'creator', secret: true }
+  ];
+  const skinInfo = (id) => SKIN_INFO.find((x) => x.id === id);
+  // gems = chance of a gem prize; odds = chance of each rarity when a skin comes out
+  const CHESTS = [
+    { id: 'chest_wood', n: 'תיבת עץ', price: 100, gems: 0.55, gemRange: [40, 160], odds: { common: 75, rare: 20, epic: 5, legendary: 0 } },
+    { id: 'chest_silver', n: 'תיבת כסף', price: 400, gems: 0.35, gemRange: [200, 650], odds: { common: 30, rare: 40, epic: 25, legendary: 5 } },
+    { id: 'chest_legend', n: 'תיבת אגדה', price: 1000, gems: 0.2, gemRange: [700, 1800], odds: { common: 0, rare: 25, epic: 45, legendary: 30 } }
+  ];
+  function pickWeighted(obj, r) {
+    const total = Object.values(obj).reduce((a, b) => a + b, 0);
+    let x = r * total;
+    for (const k in obj) { if ((x -= obj[k]) < 0) return k; }
+    return Object.keys(obj).filter((k) => obj[k] > 0).pop();
+  }
+  /* open a chest: returns {kind:'gems', gems} or {kind:'skin', skin, rarity, dup, gems} — or an error string */
+  function openChest(id, rand) {
+    rand = rand || Math.random;
+    const ch = CHESTS.find((c) => c.id === id);
+    if (!ch) return 'אין תיבה כזאת';
+    if (S.gems < ch.price) return 'אין מספיק יהלומים';
+    S.gems -= ch.price;
+    S.stats.chestsOpened = (S.stats.chestsOpened || 0) + 1;
+    let res;
+    if (rand() < ch.gems) {
+      const [a, b] = ch.gemRange; const g = Math.round((a + rand() * (b - a)) / 5) * 5;
+      S.gems += g; res = { kind: 'gems', gems: g };
+    } else {
+      const rarity = pickWeighted(ch.odds, rand());
+      const pool = SKIN_INFO.filter((x) => x.r === rarity && !x.streak && !x.secret);
+      const sk = pool[Math.floor(rand() * pool.length)];
+      if (S.owned.includes(sk.id)) { const g = Math.round(sk.value / 2); S.gems += g; res = { kind: 'skin', skin: sk.id, rarity, dup: true, gems: g }; }
+      else { S.owned.push(sk.id); res = { kind: 'skin', skin: sk.id, rarity, dup: false, gems: 0 }; }
+    }
+    save(); return res;
+  }
+  /* streak skins unlock forever when your BEST streak reaches the target */
+  function checkStreakSkins() {
+    const out = [];
+    for (const x of SKIN_INFO) if (x.streak && S.bestStreak >= x.streak && !S.owned.includes(x.id)) { S.owned.push(x.id); out.push({ type: 'skinUnlock', skin: x.id }); }
+    return out;
+  }
+  function buy(id) {
+    const it = SHOP.find((x) => x.id === id);
+    if (!it || S.gems < it.price) return 'אין מספיק יהלומים';
+    if (id === 'freeze') { if (S.freezes >= 2) return 'כבר יש לך 2 הקפאות'; S.freezes++; }
+    else if (id === 'boost') { S.boostUntil = Math.max(Date.now(), S.boostUntil) + 15 * 60000; }
+    else { if (S.owned.includes(id)) return 'כבר שלך'; S.owned.push(id); if (it.kind === 'hat') S.hat = id; else if (it.kind === 'skin') S.skin = id; else S.theme = id; }
+    S.gems -= it.price; save(); return null;
+  }
+  const boostOn = () => S.boostUntil > Date.now();
+
+  /* ---------- XP ---------- */
+  function multFor(combo) { return combo >= 10 ? 4 : combo >= 6 ? 3 : combo >= 3 ? 2 : 1; }
+  function addXp(n) {
+    const before = playerLevel(S.xp);
+    const gain = boostOn() ? n * 2 : n;
+    S.xp += gain;
+    const t = today(); S.history[t] = (S.history[t] || 0) + gain;
+    const out = bumpQuest('xp', gain);
+    // daily goal reached → 100 gems, once a day
+    if (S.goalDay !== t && S.history[t] >= S.dailyGoal) { S.goalDay = t; S.gems += GOAL_GEMS; out.push({ type: 'goal', gems: GOAL_GEMS, goal: S.dailyGoal }); }
+    const after = playerLevel(S.xp);
+    if (after > before) { S.gems += 20; out.push({ type: 'level', level: after }); }
+    return { gain, events: out };
+  }
+  const todayXp = () => S.history[today()] || 0;
+
+  /* ---------- answering ---------- */
+  function recordAnswer(skillId, ok, combo, isReview) {
+    S.stats.answered++;
+    const s = sk(skillId); s.total++;
+    let ev = [];
+    if (ok) {
+      S.stats.correct++; s.correct++;
+      S.stats.bestCombo = Math.max(S.stats.bestCombo, combo);
+      ev = ev.concat(bumpQuest('correct', 1), bumpQuest('combo', combo, true));
+      // in review mode, a correct answer clears one old mistake of that skill
+      const i = S.mistakes.indexOf(skillId); if (i >= 0 && isReview) S.mistakes.splice(i, 1);
+    } else if (!isReview) {
+      S.mistakes.push(skillId); if (S.mistakes.length > 40) S.mistakes.shift();
+    }
+    return ev;
+  }
+
+  /* lesson finished. returns rewards summary */
+  function finishLesson(opts) {
+    // opts: {skillId|null, kind:'lesson'|'review'|'practice'|'test', mistakes, xpEarned}
+    const ev = [];
+    S.stats.lessons++;
+    const perfect = opts.mistakes === 0;
+    let bonus = 10, gems = 5;
+    if (perfect) { S.stats.perfect++; bonus += 15; gems += 5; ev.push.apply(ev, bumpQuest('perfect', 1)); }
+    const x = addXp(bonus); ev.push.apply(ev, x.events);
+    S.gems += gems;
+    let levelUp = null;
+    if (opts.kind === 'lesson' && opts.skillId) {
+      const s = sk(opts.skillId);
+      if (s.lvl < MAX_LVL) {
+        s.prog++;
+        if (s.lvl === 0 || s.prog >= LESSONS_PER_LVL) {
+          s.lvl++; s.prog = 0; S.gems += 10; gems += 10; levelUp = s.lvl;
+          if (s.lvl === MAX_LVL) S.stats.golds++;
+          ev.push.apply(ev, bumpQuest('levelup', 1));
+        }
+      }
+    }
+    if (opts.kind === 'review') S.stats.reviews++;
+    ev.push.apply(ev, bumpQuest('lessons', 1));
+    const newDay = touchStreak();
+    ev.push.apply(ev, checkAch());
+    save();
+    return { bonusXp: x.gain, gems, perfect, levelUp, newDay, events: ev };
+  }
+
+  function finishLightning(score) {
+    S.stats.lightningRuns++;
+    const record = score > S.stats.lightningBest;
+    S.stats.lightningBest = Math.max(S.stats.lightningBest, score);
+    const x = addXp(score * 3);
+    const ev = x.events.concat(bumpQuest('lightning', score, true));
+    if (score > 0) touchStreak();
+    ev.push.apply(ev, checkAch());
+    save();
+    return { xp: x.gain, record, events: ev };
+  }
+
+  function applyPlacement(passedWorlds) {
+    for (const w of passedWorlds) {
+      for (const s of skillsOf(w)) { const st = sk(s.id); if (st.lvl < 1) { st.lvl = 1; st.prog = 0; } }
+      const i = MQ.WORLDS.findIndex((x) => x.id === w);
+      const next = MQ.WORLDS[i + 1]; if (next && !S.unlockedWorlds.includes(next.id)) S.unlockedWorlds.push(next.id);
+    }
+    S.placementDone = true;
+    const ev = checkAch();
+    save();
+    return ev;
+  }
+
+  function exportCode() { return btoa(unescape(encodeURIComponent(JSON.stringify(S)))); }
+  function importCode(code) {
+    try { const obj = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (!obj || obj.v !== 1) return false; S = Object.assign(fresh(), migrate(obj)); save(); return true; } catch (e) { return false; }
+  }
+  function reset() { S = fresh(); save(); }
+  // the grade the player starts from: that grade and all the ones before it are open
+  function setStartWorld(w) {
+    const i = MQ.WORLDS.findIndex((x) => x.id === w); if (i < 0) return;
+    S.startWorld = w;
+    for (let k = 0; k <= i; k++) if (!S.unlockedWorlds.includes(MQ.WORLDS[k].id)) S.unlockedWorlds.push(MQ.WORLDS[k].id);
+    save();
+  }
+
+  MQ.game = {
+    get S() { return S; }, save, today, dayDiff, playerLevel, lvlStart, sk, skillsOf, worldUnlocked, skillUnlocked, worldProgress, currentSkill, setStartWorld,
+    refreshStreak, ensureQuests, questInfo, ACH, SHOP, buy, boostOn, multFor, addXp, todayXp, recordAnswer, finishLesson, finishLightning,
+    applyPlacement, exportCode, importCode, reset, checkAch, MAX_LVL, LESSONS_PER_LVL, LESSON_LEN, GOAL_GEMS,
+    RARITY, SKIN_INFO, skinInfo, CHESTS, openChest, redeemCode, codeHash
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);

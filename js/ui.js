@@ -1,0 +1,1450 @@
+/* ============================================================
+   ui.js — screens, lesson flow, effects
+   ============================================================ */
+(function () {
+  'use strict';
+  const MQ = window.MQ;
+  const GM = MQ.game;
+  const S = () => GM.S;
+  const app = document.getElementById('app');
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const rng = MQ.makeRng((Date.now() ^ (Math.random() * 1e9)) >>> 0);
+  const worldOf = (id) => MQ.WORLDS.find((w) => w.id === id);
+
+  let tab = 'home';
+  let session = null;   // active lesson / test
+  let keyHandler = null;
+
+  /* ===================== sound ===================== */
+  let actx = null;
+  function tone(freqs, dur, type, vol) {
+    if (!S().sound) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const t0 = actx.currentTime;
+      freqs.forEach((f, i) => {
+        const o = actx.createOscillator(), g = actx.createGain();
+        o.type = type || 'sine'; o.frequency.value = f;
+        const st = t0 + i * dur * 0.8;
+        g.gain.setValueAtTime(0.0001, st); g.gain.exponentialRampToValueAtTime(vol || 0.18, st + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, st + dur);
+        o.connect(g); g.connect(actx.destination); o.start(st); o.stop(st + dur + 0.02);
+      });
+    } catch (e) { /* no audio */ }
+  }
+  const sfx = {
+    ok: () => tone([660, 880], 0.12, 'triangle'),
+    bad: () => tone([220, 180], 0.16, 'sawtooth', 0.08),
+    tap: () => tone([520], 0.04, 'sine', 0.06),
+    win: () => tone([523, 659, 784, 1046], 0.14, 'triangle'),
+    combo: () => tone([784, 988, 1175], 0.09, 'square', 0.07)
+  };
+
+  /* ===================== effects ===================== */
+  function confetti(n) {
+    const colors = ['#f43f5e', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7', '#06b6d4'];
+    for (let i = 0; i < (n || 70); i++) {
+      const c = document.createElement('div'); c.className = 'confetti';
+      c.style.left = Math.random() * 100 + 'vw'; c.style.background = colors[i % colors.length];
+      c.style.animationDuration = 1.6 + Math.random() * 1.8 + 's'; c.style.animationDelay = Math.random() * 0.4 + 's';
+      c.style.transform = 'rotate(' + Math.random() * 360 + 'deg)';
+      document.body.appendChild(c); setTimeout(() => c.remove(), 4000);
+    }
+  }
+  function floatText(txt, el) {
+    const r = el ? el.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0 };
+    const f = document.createElement('div'); f.className = 'float-xp'; f.textContent = txt;
+    f.style.left = r.left + r.width / 2 - 30 + 'px'; f.style.top = r.top - 10 + 'px';
+    document.body.appendChild(f); setTimeout(() => f.remove(), 1000);
+  }
+  /* particles flying out from a point (sparkles / fireworks) */
+  function burst(x, y, n, dist, emojis) {
+    const colors = ['#f43f5e', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7', '#06b6d4', '#fde047'];
+    for (let i = 0; i < n; i++) {
+      const p = document.createElement('div');
+      const ang = (Math.PI * 2 * i) / n + Math.random() * 0.4;
+      const d = dist * (0.55 + Math.random() * 0.6);
+      p.className = 'spark' + (emojis ? ' emo' : '');
+      if (emojis) p.textContent = emojis[i % emojis.length];
+      else { p.style.background = colors[i % colors.length]; const sz = 6 + Math.random() * 6; p.style.width = p.style.height = sz + 'px'; }
+      p.style.left = x + 'px'; p.style.top = y + 'px';
+      p.style.setProperty('--dx', Math.cos(ang) * d + 'px'); p.style.setProperty('--dy', Math.sin(ang) * d + 'px');
+      p.style.animationDuration = 0.7 + Math.random() * 0.5 + 's';
+      document.body.appendChild(p); setTimeout(() => p.remove(), 1400);
+    }
+  }
+  /* ocean theme: a rush of bubbles from the bottom */
+  function bubbleUp(n) {
+    for (let i = 0; i < n; i++) {
+      const b = document.createElement('b'); b.className = 'oc-bub rush';
+      const s = 8 + Math.random() * 22;
+      b.style.left = Math.random() * 100 + 'vw'; b.style.width = b.style.height = s + 'px';
+      b.style.animationDuration = 1.6 + Math.random() * 1.4 + 's, ' + (1 + Math.random()) + 's'; b.style.animationDelay = Math.random() * 0.4 + 's, 0s';
+      document.body.appendChild(b); setTimeout(() => b.remove(), 3600);
+    }
+  }
+  /* sunset: sparks rising · forest: leaves raining down */
+  function themeRush(n, dir, emojis) {
+    for (let i = 0; i < n; i++) {
+      const e = document.createElement('span'); e.className = 'th-rush ' + dir;
+      e.textContent = emojis[i % emojis.length];
+      e.style.left = Math.random() * 96 + 'vw'; e.style.fontSize = 18 + Math.random() * 18 + 'px';
+      e.style.animationDuration = (dir === 'up' ? 1.6 : 2.6) + Math.random() * 1.4 + 's'; e.style.animationDelay = Math.random() * 0.5 + 's';
+      document.body.appendChild(e); setTimeout(() => e.remove(), 5000);
+    }
+  }
+  function fireworks(count) {
+    for (let k = 0; k < count; k++) {
+      setTimeout(() => {
+        const x = innerWidth * (0.15 + Math.random() * 0.7), y = innerHeight * (0.12 + Math.random() * 0.3);
+        burst(x, y, 26, 90 + Math.random() * 50);
+        tone([1200 + Math.random() * 600], 0.05, 'sine', 0.05);
+      }, k * 260);
+    }
+  }
+  function banner(html, cls) {
+    const old = document.querySelector('.combo-banner'); if (old) old.remove();
+    const b = document.createElement('div'); b.className = 'combo-banner ' + (cls || ''); b.innerHTML = html;
+    document.body.appendChild(b); setTimeout(() => b.remove(), 1700);
+  }
+  /* combo → celebration tier: 0 = correct, 1 = combo 3+, 2 = combo 6+, 3 = combo 10+ */
+  const cheerTier = (c) => (c >= 10 ? 3 : c >= 6 ? 2 : c >= 3 ? 1 : 0);
+  /* pick from a list without repeating the previous pick */
+  const lastPick = {};
+  function pickNew(key, list) {
+    let i; do { i = Math.floor(Math.random() * list.length); } while (list.length > 1 && i === lastPick[key]);
+    lastPick[key] = i; return list[i];
+  }
+
+  /* ---------- party sounds (synthesized, no files) ---------- */
+  function audio() {
+    if (!S().sound) return null;
+    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); return actx; } catch (e) { return null; }
+  }
+  function osc(a, f, t0, dur, type, vol, f2) {
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + dur + 0.03);
+  }
+  function noise(a, t0, dur, vol, freq) {
+    const len = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    src.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq || 1800; g.gain.value = vol;
+    src.connect(f); f.connect(g); g.connect(a.destination); src.start(t0);
+  }
+  // each jingle: (audio, start time, pitch factor)
+  const JINGLES = [
+    (a, t, k) => [523, 659, 784, 1046].forEach((f, i) => osc(a, f * k, t + i * 0.065, 0.16, 'triangle', 0.2)),                 // arpeggio
+    (a, t, k) => { osc(a, 988 * k, t, 0.08, 'square', 0.07); osc(a, 1319 * k, t + 0.08, 0.3, 'square', 0.07); },               // coin
+    (a, t, k) => { osc(a, 300 * k, t, 0.3, 'square', 0.05, 1200 * k); osc(a, 600 * k, t, 0.3, 'triangle', 0.12, 2400 * k); },   // power-up
+    (a, t, k) => { [523, 659, 784].forEach((f) => osc(a, f * k, t, 0.35, 'triangle', 0.12)); osc(a, 1046 * k, t + 0.12, 0.35, 'sine', 0.12); }, // chord
+    (a, t, k) => [784, 659, 784, 1046, 1318].forEach((f, i) => osc(a, f * k, t + i * 0.055, 0.1, 'square', 0.05)),             // 8-bit trill
+    (a, t, k) => { noise(a, t, 0.08, 0.5, 2500); [659, 831, 988].forEach((f) => osc(a, f * k, t + 0.04, 0.3, 'sawtooth', 0.035)); osc(a, 1318 * k, t + 0.16, 0.3, 'triangle', 0.12); }, // clap + stab
+    (a, t, k) => { osc(a, 1568 * k, t, 0.12, 'sine', 0.15, 2093 * k); osc(a, 2093 * k, t + 0.1, 0.25, 'sine', 0.12, 3136 * k); }  // bloop-bling
+  ];
+  function partySound(combo, t) {
+    const a = audio(); if (!a) return;
+    const t0 = a.currentTime + 0.01;
+    const k = Math.pow(2, Math.min(combo - 1, 12) / 12);           // a little higher with every combo step
+    pickNew('jingle', JINGLES)(a, t0, k);
+    if (t >= 1) for (let i = 0; i < 5; i++) osc(a, 1800 + Math.random() * 1600, t0 + 0.3 + i * 0.045, 0.08, 'sine', 0.05);   // sparkle tail
+    if (t >= 2) { noise(a, t0, 0.12, 0.6, 120); noise(a, t0 + 0.22, 0.12, 0.6, 120); [523, 659, 784, 1046].forEach((f) => osc(a, f * k, t0 + 0.32, 0.5, 'triangle', 0.09)); } // drum hits + chord
+    if (t >= 3) { osc(a, 200, t0 + 0.45, 0.45, 'sawtooth', 0.04, 2400); [1046, 1318, 1568, 2093].forEach((f, i) => osc(a, f, t0 + 0.7 + i * 0.08, 0.25, 'square', 0.05)); }  // rocket + fanfare
+  }
+
+  /* ---------- the big combo pop ---------- */
+  const PI_MOVES = ['mv-jump', 'mv-flip', 'mv-spin', 'mv-dance', 'mv-rocket', 'mv-boing', 'mv-wobble'];
+  const PI_MOODS = [['happy', 'wink', 'laugh'], ['wow', 'star', 'laugh', 'wink'], ['star', 'love', 'cool', 'laugh'], ['cool', 'star', 'love']];
+  const BOOM_WORDS = [['יש!', 'נכון!', 'בול!', 'מעולה!', 'בדיוק!', 'אחלה!'], ['על גל!', 'בתנופה!', 'קומבו!', 'אלוף!', 'וואו!'], ['בוער!', 'מטורף!', 'גאון!', 'פצצה!', 'אש!'], ['אגדה!', 'בלתי ניתן לעצירה!', 'היסטורי!', 'מלך המספרים!', 'סופר־נובה!']];
+  const piMood = (t) => pickNew('mood' + t, PI_MOODS[t]);
+  function boom(combo, mini) {
+    const t = cheerTier(combo);
+    const old = document.querySelector('.cboom'); if (old) old.remove();
+    const b = document.createElement('div');
+    b.className = 'cboom t' + t + (mini ? ' mini' : '');
+    const milestone = [3, 6, 10, 15, 20, 25, 30].includes(combo) || (combo > 30 && combo % 5 === 0);
+    const word = milestone ? ['', 'קומבו ' + combo + '!', 'קומבו ' + combo + '! אתה בוער!', 'קומבו ' + combo + '! בלתי ניתן לעצירה!'][t] : pickNew('word' + t, BOOM_WORDS[t]);
+    b.innerHTML = '<div class="cb-rays"></div>' +
+      (mini ? '' : '<div class="cb-pi ' + pickNew('move', PI_MOVES) + '">' + mascot(t >= 2 ? 120 : 100, piMood(t)) + '</div>') +
+      '<div class="cb-num" dir="ltr">' + (t >= 3 ? '🚀' : '🔥') + ' x' + combo + '</div>' +
+      '<div class="cb-txt">' + word + '</div>';
+    document.body.appendChild(b);
+    setTimeout(() => b.remove(), mini ? 1000 : 1500);
+    return milestone;
+  }
+
+  function celebrate(combo, originEl) {
+    const t = cheerTier(combo);
+    partySound(combo, t);
+    const milestone = boom(combo);
+    const r = originEl ? originEl.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight * 0.6, width: 0, height: 0 };
+    burst(r.left + r.width / 2, r.top + r.height / 2, 14 + t * 6, 70 + t * 20, t >= 2 ? ['⭐', '✨', '🔥'] : null);
+    const th = (S().theme || '').replace('theme_', '');
+    const THEME_EMO = {
+      ocean: [['🐠', '🐟', '⭐'], ['🐬', '🐠'], ['🐡', '🐟', '🐚'], ['⭐', '🐠', '🐬']],
+      sunset: [['☀️', '🧡', '✨'], ['🌟', '💛'], ['🌅', '⭐', '🧡'], ['✨', '💖']],
+      forest: [['🍃', '🌸', '🦋'], ['🌼', '🍀'], ['🍄', '🍃', '🌷'], ['🦋', '✨', '🍀']]
+    };
+    burst(innerWidth / 2, innerHeight * 0.3, 18 + t * 8, 120 + t * 30, THEME_EMO[th] ? pickNew('emo_' + th, THEME_EMO[th]) : pickNew('emo', [null, ['⭐', '✨'], ['🎉', '✨'], ['💥', '⭐'], null]));
+    if (th === 'ocean') bubbleUp(10 + t * 8);
+    else if (th === 'sunset') themeRush(8 + t * 6, 'up', ['✨', '🧡', '⭐', '💛', '🌟']);
+    else if (th === 'forest') themeRush(10 + t * 7, 'down', ['🍃', '🍂', '🌸', '🍁', '🍀']);
+    confetti(t === 0 ? 18 : t === 1 ? 45 : t === 2 ? 90 : 140);
+    if (t >= 2 || milestone) { const sc = document.getElementById('lessonScreen'); if (sc) { sc.classList.remove('quake'); void sc.offsetWidth; sc.classList.add('quake'); } }
+    if (t >= 3) fireworks(milestone ? 6 : 3);
+    else if (milestone) fireworks(2);
+  }
+  /* what Pi says — gets more excited with the combo */
+  const CHEERS = [
+    ['נכון! כל הכבוד!', 'מצוין, ככה ממשיכים!', 'יפה מאוד!', 'בדיוק ככה!', 'מעולה! 👏', 'אחלה פתרון!', 'פתרת את זה בקלות!'],
+    ['וואו, אתה בתנופה!', 'שלוש ברצף?! אלוף!', 'אתה על גל!', 'איזה ריכוז! ממשיכים!', 'אין עליך!', 'הראש שלך עובד מהר!'],
+    ['אתה בוער! 🔥', 'מה זה הדבר הזה?! גאון!', 'אי אפשר לעצור אותך!', 'זה כבר ברמה של מקצוען!', 'פאי בהלם! 🤯', 'מטורף! עוד אחד!'],
+    ['בלתי ניתן לעצירה!! 🚀', 'אגדה של מתמטיקה! 👑', 'זה קומבו היסטורי!', 'אני צריך משקפי שמש — אתה מסנוור! 😎', 'גאון על! איינשטיין מקנא!', 'מכונת פתרונות! 🤖']
+  ];
+  const cheerText = (combo) => { const t = cheerTier(combo); const list = CHEERS[t]; return list[Math.floor(Math.random() * list.length)]; };
+
+  /* ===================== mascot "פאי" ===================== */
+  /* Pi skins: same Pi, different look.  body/dark = colors or [gradient stops]; fx = extra decoration */
+  const SKINS = {
+    skin_classic: {},
+    skin_mint: { body: '#10b981', dark: '#047857' },
+    skin_sky: { body: '#38bdf8', dark: '#0369a1' },
+    skin_pink: { body: '#f472b6', dark: '#be185d' },
+    skin_orange: { body: '#fb923c', dark: '#c2410c' },
+    skin_red: { body: '#ef4444', dark: '#991b1b' },
+    skin_ninja: { body: '#1f2937', dark: '#030712', fx: 'ninja' },
+    skin_ghost: { body: '#f1f5f9', dark: '#cbd5e1', fx: 'ghost', pi: '#94a3b8' },
+    skin_ice: { body: ['#e0f2fe', '#7dd3fc', '#38bdf8'], dark: '#0284c7', fx: 'ice' },
+    skin_robot: { body: ['#e5e7eb', '#9ca3af', '#6b7280'], dark: '#374151', fx: 'robot' },
+    skin_fire: { body: ['#fde047', '#f97316', '#dc2626'], dark: '#991b1b', fx: 'fire' },
+    skin_galaxy: { body: ['#7c3aed', '#312e81', '#0f172a'], dark: '#1e1b4b', fx: 'galaxy' },
+    skin_rainbow: { body: ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7'], dark: '#6d28d9', fx: 'rainbow' },
+    skin_gold: { body: ['#fef08a', '#facc15', '#ca8a04'], dark: '#a16207', fx: 'gold' },
+    skin_creator: { body: ['#16a34a', '#14532d', '#052e16'], dark: '#022c22', fx: 'coder', pi: '#4ade80' }
+  };
+  let svgUid = 0;
+  function mascot(size, mood, hat, skin) {
+    hat = hat === undefined ? S().hat : hat; mood = mood || 'happy';
+    const sk = SKINS[skin === undefined ? (S().skin || 'skin_classic') : skin] || {};
+    const uid = 'pi' + (++svgUid);
+    let defs = '';
+    let bodyFill = 'var(--pri)', armColor = 'var(--pri)', darkColor = sk.dark || 'var(--pri-d)';
+    if (Array.isArray(sk.body)) {
+      const stops = sk.body.map((c, i) => '<stop offset="' + Math.round((i / (sk.body.length - 1)) * 100) + '%" stop-color="' + c + '"/>').join('');
+      defs += '<linearGradient id="' + uid + 'g" x1="0" y1="0" x2="' + (sk.fx === 'rainbow' ? '1' : '0.3') + '" y2="1">' + stops +
+        (sk.fx === 'rainbow' ? '<animateTransform attributeName="gradientTransform" type="rotate" from="0 .5 .5" to="360 .5 .5" dur="4s" repeatCount="indefinite"/>' : '') + '</linearGradient>';
+      bodyFill = 'url(#' + uid + 'g)'; armColor = sk.body[Math.floor(sk.body.length / 2)];
+    } else if (sk.body) { bodyFill = sk.body; armColor = sk.body; }
+    // decorations drawn behind / on top of the body
+    let back = '', front = '';
+    if (sk.fx === 'fire') {
+      back += '<g class="pi-flame"><path d="M30 26 C26 10 38 4 36 -8 C46 2 44 10 50 2 C52 -10 62 -6 60 4 C66 0 70 12 70 26 Z" fill="#f97316"/><path d="M38 26 C36 16 44 12 44 4 C50 12 52 8 54 4 C58 12 62 18 62 26 Z" fill="#fde047"/></g>';
+    }
+    if (sk.fx === 'robot') {
+      back += '<path d="M50 20 L50 4" stroke="#6b7280" stroke-width="3"/><circle cx="50" cy="3" r="5" fill="#ef4444"><animate attributeName="opacity" values="1;.3;1" dur="1.2s" repeatCount="indefinite"/></circle>';
+      front += '<circle cx="22" cy="40" r="2.5" fill="#374151"/><circle cx="78" cy="40" r="2.5" fill="#374151"/><rect x="34" y="24" width="32" height="5" rx="2.5" fill="#4b5563" opacity=".5"/>';
+    }
+    if (sk.fx === 'ninja') front += '<rect x="16" y="33" width="68" height="9" fill="#dc2626"/><path d="M84 36 L97 30 L94 38 L99 44 L84 41 Z" fill="#dc2626"/>';
+    if (sk.fx === 'galaxy') {
+      [[30, 32, 1.6], [66, 30, 1.2], [24, 70, 1.4], [74, 66, 1.8], [44, 28, 1], [58, 84, 1.2], [36, 84, 1], [80, 50, 1]].forEach(([x, y, r], i) => {
+        front += '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="#fff"><animate attributeName="opacity" values="1;.2;1" dur="' + (1.5 + (i % 3) * 0.6) + 's" repeatCount="indefinite"/></circle>';
+      });
+    }
+    if (sk.fx === 'ice') front += '<path d="M24 34 L30 30 M27 28 L27 36" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".9"/><path d="M72 76 L78 72 M75 70 L75 78" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".9"/><ellipse cx="32" cy="30" rx="9" ry="4" fill="#fff" opacity=".5" transform="rotate(-30 32 30)"/>';
+    if (sk.fx === 'gold') {
+      defs += '<linearGradient id="' + uid + 's" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>' +
+        '<clipPath id="' + uid + 'c"><rect x="16" y="20" width="68" height="72" rx="32"/></clipPath>';
+      front += '<g clip-path="url(#' + uid + 'c)"><rect x="-40" y="10" width="26" height="90" fill="url(#' + uid + 's)" transform="skewX(-20)"><animate attributeName="x" values="-40;130;130" keyTimes="0;.5;1" dur="2.6s" repeatCount="indefinite"/></rect></g>';
+      back += '<text x="10" y="18" font-size="10" fill="#facc15">✦<animate attributeName="opacity" values="0;1;0" dur="1.8s" repeatCount="indefinite"/></text><text x="84" y="30" font-size="8" fill="#facc15">✦<animate attributeName="opacity" values="1;0;1" dur="1.4s" repeatCount="indefinite"/></text>';
+    }
+    let over = ''; // drawn on top of the eyes
+    if (sk.fx === 'coder') {
+      // falling 0/1 code rain inside the body
+      defs += '<clipPath id="' + uid + 'c"><rect x="16" y="20" width="68" height="72" rx="32"/></clipPath>';
+      const bits = '1011001110';
+      let rain = '';
+      [[24, 3.2, 0], [34, 2.4, 3], [46, 3.8, 6], [56, 2.8, 1], [68, 3.4, 4], [78, 2.6, 7]].forEach(([x, dur, sh]) => {
+        let col = '';
+        for (let k = -8; k <= 9; k++) col += '<text x="' + x + '" y="' + (k * 10) + '">' + bits[(k + 8 + sh) % 10] + '</text>';
+        rain += '<g>' + col + '<animateTransform attributeName="transform" type="translate" values="0 0;0 100" dur="' + dur + 's" repeatCount="indefinite"/></g>';
+      });
+      front += '<g clip-path="url(#' + uid + 'c)" font-size="8" font-family="Consolas, monospace" font-weight="bold" fill="#4ade80" opacity=".45" text-anchor="middle">' + rain + '</g>';
+      // floating code signs
+      back += '<text x="2" y="14" font-size="11" font-weight="bold" fill="#22c55e" font-family="Consolas, monospace">&lt;/&gt;<animate attributeName="opacity" values="0;1;0" dur="2.2s" repeatCount="indefinite"/></text>' +
+        '<text x="80" y="6" font-size="10" font-weight="bold" fill="#0ea5e9" font-family="Consolas, monospace">{ }<animate attributeName="opacity" values="1;0;1" dur="1.8s" repeatCount="indefinite"/></text>';
+      // headphones
+      front += '<path d="M17 44 Q15 8 50 8 Q85 8 83 44" stroke="#0f172a" stroke-width="5" fill="none" stroke-linecap="round"/>' +
+        '<rect x="8" y="36" width="13" height="20" rx="6" fill="#0f172a"/><rect x="79" y="36" width="13" height="20" rx="6" fill="#0f172a"/>' +
+        '<circle cx="14.5" cy="46" r="3" fill="#4ade80"><animate attributeName="opacity" values="1;.3;1" dur="1s" repeatCount="indefinite"/></circle>' +
+        '<circle cx="85.5" cy="46" r="3" fill="#4ade80"><animate attributeName="opacity" values=".3;1;.3" dur="1s" repeatCount="indefinite"/></circle>';
+      // programmer glasses (see-through, so the eyes still show)
+      if (hat !== 'hat_glasses' && mood !== 'cool') over += '<rect x="27" y="36" width="22" height="19" rx="6" fill="rgba(74,222,128,.18)" stroke="#e2e8f0" stroke-width="2.5"/>' +
+        '<rect x="51" y="36" width="22" height="19" rx="6" fill="rgba(74,222,128,.18)" stroke="#e2e8f0" stroke-width="2.5"/><path d="M49 44 L51 44" stroke="#e2e8f0" stroke-width="2.5"/>';
+    }
+    const ghost = sk.fx === 'ghost';
+    const bigGrin = '<path d="M36 62 Q50 82 64 62 Z" fill="#1f2937" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/><path d="M40 63 L60 63 L58 67 L42 67 Z" fill="#fff"/><ellipse cx="50" cy="74" rx="6" ry="3" fill="#fb7185"/>';
+    const mouth = mood === 'sad' ? '<path d="M40 70 Q50 62 60 70" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/>'
+      : mood === 'wow' ? '<ellipse cx="50" cy="68" rx="6" ry="7" fill="#1f2937"/><ellipse cx="50" cy="71" rx="3.5" ry="3" fill="#fb7185"/>'
+        : (mood === 'laugh' || mood === 'star' || mood === 'love' || mood === 'cool') ? bigGrin
+          : '<path d="M38 64 Q50 77 62 64" stroke="#1f2937" stroke-width="3" fill="#fff" stroke-linecap="round"/>';
+    const starAt = (cx, cy, r) => { let p = ''; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r; p += (i ? 'L' : 'M') + (cx + rr * Math.cos(a)).toFixed(1) + ' ' + (cy + rr * Math.sin(a)).toFixed(1); } return '<path d="' + p + 'Z" fill="#fde047" stroke="#f59e0b" stroke-width="1.5" stroke-linejoin="round"/>'; };
+    const heartAt = (cx, cy) => '<path d="M' + cx + ' ' + (cy + 7) + ' C' + (cx - 11) + ' ' + (cy - 1) + ' ' + (cx - 6) + ' ' + (cy - 10) + ' ' + cx + ' ' + (cy - 4) + ' C' + (cx + 6) + ' ' + (cy - 10) + ' ' + (cx + 11) + ' ' + (cy - 1) + ' ' + cx + ' ' + (cy + 7) + 'Z" fill="#f43f5e"/>';
+    const moodEyes = mood === 'star' ? starAt(38, 46, 10) + starAt(62, 46, 10)
+      : mood === 'love' ? heartAt(38, 46) + heartAt(62, 46)
+        : mood === 'cool' ? '<path d="M24 40 L76 40 L74 46 Q72 55 62 55 Q54 55 52 46 L48 46 Q46 55 38 55 Q28 55 26 46 Z" fill="#111827"/><path d="M30 43 L38 43" stroke="#fff" stroke-width="2" opacity=".7"/><path d="M56 43 L64 43" stroke="#fff" stroke-width="2" opacity=".7"/>'
+          : mood === 'wink' ? '<ellipse cx="38" cy="46" rx="7" ry="8" fill="#fff"/><circle cx="39" cy="47" r="4" fill="#1f2937"/><circle cx="40.5" cy="45" r="1.5" fill="#fff"/><path d="M55 47 Q62 41 69 47" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/>'
+            : mood === 'laugh' ? '<path d="M31 48 Q38 40 45 48" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M55 48 Q62 40 69 48" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/>'
+              : null;
+    const hats = {
+      hat_party: '<path d="M38 22 L50 -6 L62 22 Z" fill="#f43f5e"/><circle cx="50" cy="-6" r="4" fill="#fde047"/><path d="M42 14 L58 14 M45 6 L55 6" stroke="#fde047" stroke-width="3"/>',
+      hat_glasses: '<g><rect x="27" y="40" width="19" height="13" rx="5" fill="#111827"/><rect x="54" y="40" width="19" height="13" rx="5" fill="#111827"/><path d="M46 45 L54 45" stroke="#111827" stroke-width="3"/><path d="M30 43 L36 43" stroke="#fff" stroke-width="2" opacity=".6"/></g>',
+      hat_cap: '<path d="M26 24 Q50 0 74 24 Z" fill="#2563eb"/><path d="M70 22 L90 26 L72 28 Z" fill="#1d4ed8"/><circle cx="50" cy="10" r="3" fill="#fff"/>',
+      hat_grad: '<path d="M22 14 L50 2 L78 14 L50 26 Z" fill="#111827"/><rect x="38" y="16" width="24" height="10" fill="#111827"/><path d="M76 14 L78 30" stroke="#fbbf24" stroke-width="2.5"/><circle cx="78" cy="31" r="3" fill="#fbbf24"/>',
+      hat_wizard: '<path d="M30 24 L54 -14 L70 24 Z" fill="#4c1d95"/><ellipse cx="50" cy="24" rx="26" ry="5" fill="#5b21b6"/><text x="47" y="12" font-size="10" fill="#fde047">★</text><text x="56" y="0" font-size="7" fill="#fde047">★</text>',
+      hat_crown: '<path d="M30 22 L32 2 L41 13 L50 -2 L59 13 L68 2 L70 22 Z" fill="#fbbf24" stroke="#d97706" stroke-width="2"/><circle cx="50" cy="12" r="3" fill="#ef4444"/><circle cx="38" cy="16" r="2" fill="#3b82f6"/><circle cx="62" cy="16" r="2" fill="#22c55e"/>'
+    };
+    const eyes = hat === 'hat_glasses' ? '' : moodEyes ? moodEyes : '<ellipse cx="38" cy="46" rx="7" ry="8" fill="#fff"/><ellipse cx="62" cy="46" rx="7" ry="8" fill="#fff"/><circle cx="39" cy="47" r="4" fill="#1f2937"/><circle cx="63" cy="47" r="4" fill="#1f2937"/><circle cx="40.5" cy="45" r="1.5" fill="#fff"/><circle cx="64.5" cy="45" r="1.5" fill="#fff"/>';
+    return '<span class="mascot' + (sk.fx ? ' fx-' + sk.fx : '') + '"><svg width="' + size + '" height="' + size + '" viewBox="0 -16 100 120" aria-label="פאי">' +
+      (defs ? '<defs>' + defs + '</defs>' : '') +
+      '<ellipse cx="50" cy="100" rx="28" ry="4" fill="rgba(0,0,0,.12)"/>' + back +
+      '<g' + (ghost ? ' opacity=".82"' : '') + '>' +
+      (ghost ? '<path d="M16 60 L16 96 L27 88 L38 96 L50 88 L62 96 L73 88 L84 96 L84 60 Z" style="fill:' + bodyFill + '"/>'
+        : '<rect x="30" y="86" width="12" height="12" rx="6" style="fill:' + darkColor + '"/><rect x="58" y="86" width="12" height="12" rx="6" style="fill:' + darkColor + '"/>') +
+      '<path d="M18 58 Q8 52 10 42" stroke-width="8" stroke-linecap="round" fill="none" style="stroke:' + armColor + '"/>' +
+      '<path d="M82 58 Q94 50 90 38" stroke-width="8" stroke-linecap="round" fill="none" style="stroke:' + armColor + '"/>' +
+      '<rect x="16" y="20" width="68" height="72" rx="32" style="fill:' + bodyFill + '"/></g>' +
+      '<ellipse cx="50" cy="78" rx="20" ry="11" fill="rgba(255,255,255,.28)"/>' +
+      '<text x="50" y="86" text-anchor="middle" font-size="16" font-weight="bold" fill="' + (sk.pi || '#fff') + '" font-family="Times New Roman, serif">π</text>' + front +
+      eyes + over + '<circle cx="28" cy="58" r="5" fill="#fb7185" opacity=".55"/><circle cx="72" cy="58" r="5" fill="#fb7185" opacity=".55"/>' + mouth +
+      (hats[hat] || '') + '</svg></span>';
+  }
+
+  /* ===================== shell ===================== */
+  function topbar() {
+    const s = S(); const lvl = GM.playerLevel(s.xp);
+    const active = s.lastDay === GM.today();
+    return '<div class="topbar">' +
+      '<div class="me-pi" data-a="tab" data-v="bag" title="הסקין שלי — לתיק הגב">' + mascot(46, 'happy') + '</div>' +
+      '<div class="chip lvl" data-a="tab" data-v="profile" title="רמה">🎖️ ' + lvl + '</div>' +
+      (GM.boostOn() ? '<div class="chip" style="color:var(--pri)">⏫ x2</div>' : '') +
+      '<div class="chip gem" data-a="tab" data-v="shop">💎 ' + s.gems + '</div>' +
+      '<div class="chip fire ' + (active ? '' : 'off') + '" data-a="streakInfo">🔥 ' + s.streak + '</div>' +
+      '</div>';
+  }
+  function nav() {
+    GM.ensureQuests();
+    const qDot = S().quests.list.some((q) => !q.done);
+    const items = [['home', '🏠', 'מסלול'], ['challenges', '⚡', 'אתגרים'], ['ach', '🏆', 'הישגים'], ['shop', '🛒', 'חנות'], ['bag', '🎒', 'תיק גב'], ['profile', '👤', 'פרופיל']];
+    return '<div class="nav">' + items.map(([id, e, t]) => '<button data-a="tab" data-v="' + id + '" class="' + (tab === id ? 'on' : '') + '">' + e + '<span>' + t + '</span>' + (id === 'challenges' && qDot ? '<i class="dot"></i>' : '') + '</button>').join('') + '</div>';
+  }
+  function applyTheme() {
+    document.body.className = document.body.className.replace(/theme-\w+/g, '').trim();
+    const t = S().theme.replace('theme_', ''); if (t !== 'light') document.body.classList.add('theme-' + t);
+    themeScene(t);
+  }
+
+  /* ===================== living theme backgrounds ===================== */
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const SCENES = {
+    ocean() {
+      let h = '<div class="oc-rays">' + [0, 1, 2, 3, 4].map((i) => '<i style="left:' + (8 + i * 21) + '%;animation-delay:-' + (i * 1.7).toFixed(1) + 's;width:' + (40 + (i % 3) * 25) + 'px"></i>').join('') + '</div>';
+      h += '<svg class="oc-surface" viewBox="0 0 1200 60" preserveAspectRatio="none"><path d="M0 30 Q150 0 300 30 T600 30 T900 30 T1200 30 V0 H0Z" fill="rgba(255,255,255,.55)"/></svg>';
+      // bubbles
+      for (let i = 0; i < 16; i++) {
+        const s = rnd(6, 22).toFixed(0);
+        h += '<b class="oc-bub" style="left:' + rnd(0, 100).toFixed(1) + '%;width:' + s + 'px;height:' + s + 'px;animation-duration:' + rnd(7, 15).toFixed(1) + 's,' + rnd(2, 4).toFixed(1) + 's;animation-delay:-' + rnd(0, 15).toFixed(1) + 's,0s"></b>';
+      }
+      // fish (some swim left, some right)
+      const fish = [['🐠', 12, 26, 0], ['🐟', 30, 34, 1], ['🐡', 55, 40, 0], ['🐬', 22, 46, 1], ['🐠', 70, 30, 1], ['🐢', 42, 60, 0], ['🐙', 82, 50, 1]];
+      h += '<span class="oc-whale"><span>🐋</span></span>';
+      fish.forEach(([e, top, dur, dir], i) => {
+        h += '<span class="oc-fish ' + (dir ? 'to-r' : 'to-l') + '" style="top:' + top + '%;animation-duration:' + dur + 's;animation-delay:-' + (i * 7 % dur) + 's;font-size:' + (e === '🐬' || e === '🐢' ? 46 : 36) + 'px"><span>' + e + '</span></span>';
+      });
+      // sea floor: sand + swaying seaweed + friends
+      h += '<svg class="oc-sand" viewBox="0 0 400 60" preserveAspectRatio="none"><path d="M0 30 Q60 10 130 26 T260 22 T400 28 V60 H0Z" fill="#fde68a"/><path d="M0 40 Q80 26 170 38 T400 36 V60 H0Z" fill="#fcd34d"/></svg>';
+      [[3, 90, '#16a34a', 0], [9, 60, '#22c55e', 1], [88, 110, '#15803d', 2], [94, 70, '#4ade80', 0], [46, 55, '#16a34a', 1]].forEach(([x, hgt, c, k]) => {
+        h += '<svg class="oc-weed" style="left:' + x + '%;height:' + hgt + 'px;animation-delay:-' + k + 's" viewBox="0 0 20 100" preserveAspectRatio="none"><path d="M10 100 C0 80 20 65 10 50 C0 35 20 20 10 0" stroke="' + c + '" stroke-width="6" fill="none" stroke-linecap="round"/></svg>';
+      });
+      h += '<span class="oc-floor" style="left:22%">🐚</span><span class="oc-floor" style="left:68%">⭐</span><span class="oc-crab">🦀</span>';
+      return h;
+    }
+  };
+  /* a row of pine trees that repeats every 600 units (so it can scroll seamlessly) */
+  function pineRow(color, count, minH, maxH, seed) {
+    let d = ''; let r = seed;
+    const rand = () => { r = (r * 9301 + 49297) % 233280; return r / 233280; };
+    const one = [];
+    for (let i = 0; i < count; i++) { const x = (i + rand() * 0.6) * (600 / count), h = minH + rand() * (maxH - minH), w = h * 1.35; /* wide: the svg is stretched tall */ one.push([x, h, w]); }
+    [0, 600].forEach((off) => one.forEach(([x, h, w]) => {
+      const X = x + off, top = 100 - h;
+      d += 'M' + (X - w / 2).toFixed(1) + ' 100 L' + X.toFixed(1) + ' ' + top.toFixed(1) + ' L' + (X + w / 2).toFixed(1) + ' 100 Z ';
+      d += 'M' + (X - w * 0.38).toFixed(1) + ' ' + (top + h * 0.55).toFixed(1) + ' L' + X.toFixed(1) + ' ' + (top + h * 0.12).toFixed(1) + ' L' + (X + w * 0.38).toFixed(1) + ' ' + (top + h * 0.55).toFixed(1) + ' Z ';
+    }));
+    return '<path d="' + d + '" fill="' + color + '"/><rect x="0" y="96" width="1200" height="4" fill="' + color + '"/>';
+  }
+  SCENES.sunset = function () {
+    let h = '';
+    for (let i = 0; i < 26; i++) h += '<i class="ss-star" style="left:' + rnd(0, 100).toFixed(1) + '%;top:' + rnd(1, 30).toFixed(1) + '%;animation-delay:-' + rnd(0, 3).toFixed(1) + 's;animation-duration:' + rnd(2, 4).toFixed(1) + 's"></i>';
+    h += '<i class="ss-shoot"></i><div class="ss-glow"></div><div class="ss-sun"></div>';
+    [[14, 120, 60], [24, 80, 45], [36, 150, 75], [46, 100, 52], [8, 70, 38]].forEach(([top, w, dur], i) => {
+      h += '<i class="ss-cloud" style="top:' + top + '%;width:' + w + 'px;animation-duration:' + dur + 's;animation-delay:-' + (i * 13) + 's"></i>';
+    });
+    h += '<div class="ss-reflect">' + [150, 120, 96, 130, 80, 104, 60, 84, 40].map((w, i) => '<i style="width:' + w + 'px;animation-delay:-' + (i * 0.3).toFixed(1) + 's"></i>').join('') + '</div>';
+    [[18, 20], [26, 26], [22, 23], [33, 31]].forEach(([top, dur], i) => {
+      h += '<svg class="ss-bird" style="top:' + top + '%;animation-duration:' + dur + 's;animation-delay:-' + (i * 6) + 's" viewBox="0 0 40 20"><path d="M2 12 Q10 2 20 12 Q30 2 38 12" stroke="#2e1065" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
+    });
+    const palm = (cls) => '<svg class="ss-palm ' + cls + '" viewBox="0 0 140 300" preserveAspectRatio="xMinYMax meet"><path d="M30 300 C40 220 50 120 72 44" stroke="#1a0420" stroke-width="12" fill="none" stroke-linecap="round"/>' +
+      '<g class="leaves" fill="#1a0420"><path d="M72 40 C40 20 10 30 0 60 C25 40 50 40 72 44Z"/><path d="M72 40 C100 10 130 20 140 50 C115 32 95 36 72 44Z"/><path d="M72 40 C60 0 30 -6 14 10 C40 6 58 20 72 44Z"/><path d="M72 40 C90 0 120 -4 132 14 C106 8 88 22 72 44Z"/><path d="M72 42 C70 70 54 96 40 104 C52 80 60 64 72 44Z"/></g></svg>';
+    h += palm('l') + palm('r');
+    return h;
+  };
+  SCENES.forest = function () {
+    let h = '<div class="fo-rays">' + [0, 1, 2, 3].map((i) => '<i style="left:' + (10 + i * 25) + '%;width:' + (50 + (i % 2) * 30) + 'px;animation-delay:-' + (i * 2) + 's;transform:rotate(-14deg)"></i>').join('') + '</div>';
+    h += '<svg class="fo-trees far" viewBox="0 0 1200 100" preserveAspectRatio="none">' + pineRow('#5fbf7f', 14, 50, 90, 7) + '</svg>';
+    h += '<svg class="fo-trees mid" viewBox="0 0 1200 100" preserveAspectRatio="none">' + pineRow('#1f8a4c', 9, 60, 98, 31) + '</svg>';
+    for (let i = 0; i < 16; i++) h += '<i class="fo-fly" style="left:' + rnd(2, 96).toFixed(1) + '%;top:' + rnd(35, 92).toFixed(1) + '%;animation-duration:' + rnd(6, 11).toFixed(1) + 's,' + rnd(1.6, 3.2).toFixed(1) + 's;animation-delay:-' + rnd(0, 8).toFixed(1) + 's,-' + rnd(0, 3).toFixed(1) + 's"></i>';
+    h += '<svg class="fo-trees near" viewBox="0 0 1200 100" preserveAspectRatio="none">' + pineRow('#0b3b20', 7, 55, 95, 59) + '</svg>';
+    const leaves = ['🍃', '🍂', '🍁', '🍃', '🌸', '🍂', '🍃', '🍁', '🍃'];
+    leaves.forEach((e, i) => { h += '<span class="fo-leaf" style="left:' + (4 + i * 11) + '%;animation-duration:' + rnd(11, 19).toFixed(1) + 's;animation-delay:-' + rnd(0, 18).toFixed(1) + 's">' + e + '</span>'; });
+    [[30, 24], [52, 32]].forEach(([top, dur], i) => { h += '<span class="fo-bfly" style="top:' + top + '%;animation-duration:' + dur + 's;animation-delay:-' + (i * 11) + 's"><span>🦋</span></span>'; });
+    h += '<span class="fo-ground" style="left:12%">🍄</span><span class="fo-ground" style="left:40%">🌼</span><span class="fo-ground" style="left:74%">🍄</span><span class="fo-ground" style="left:88%">🌷</span>';
+    h += '<span class="fo-bunny"><span>🐇</span></span>';
+    return h;
+  };
+
+  function themeScene(t) {
+    let fx = document.getElementById('fx');
+    document.body.classList.toggle('living', !!SCENES[t]);
+    if (!SCENES[t]) { if (fx) fx.remove(); return; }
+    if (fx && fx.dataset.t === t) return;
+    if (!fx) { fx = document.createElement('div'); fx.id = 'fx'; document.body.insertBefore(fx, document.body.firstChild); }
+    fx.dataset.t = t; fx.className = 'fx-' + t; fx.innerHTML = SCENES[t]();
+  }
+
+  function render() {
+    hushPi(); spokenQ = null;
+    applyTheme();
+    keyHandler = null;
+    if (!S().onboarded) return renderOnboarding(1);
+    GM.refreshStreak(); GM.ensureQuests();
+    let body = '';
+    if (tab === 'home') body = homeHtml();
+    else if (tab === 'challenges') body = challengesHtml();
+    else if (tab === 'ach') body = achHtml();
+    else if (tab === 'shop') body = shopHtml();
+    else if (tab === 'bag') body = bagHtml();
+    else body = profileHtml();
+    app.innerHTML = '<div class="screen">' + topbar() + '<div class="scroll" id="scroller">' + body + '</div>' + nav() + '</div>';
+    if (tab === 'home') {
+      const cur = document.querySelector('.node.current');
+      if (cur && !render._scrolled) { render._scrolled = true; setTimeout(() => cur.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); }
+    }
+  }
+
+  /* ===================== onboarding ===================== */
+  function renderOnboarding(step) {
+    const s = S();
+    let inner = '';
+    if (step === 1) {
+      inner = '<div style="text-align:center">' + mascot(150, 'happy') + '</div>' +
+        '<h1 class="title" style="text-align:center">היי! אני פאי 👋</h1>' +
+        '<p style="text-align:center;font-size:18px;line-height:1.6">אני אלווה אותך במסע במתמטיקה — מכיתה א\' ועד <b>5 יחידות</b>!<br>צוברים נקודות, שומרים על רצף, פותחים עולמות ואוספים פרסים.</p>' +
+        '<label class="mini" style="display:block;margin:18px 0 6px;text-align:center">איך קוראים לך?</label>' +
+        '<input class="input" id="nameIn" maxlength="20" value="' + esc(s.name || '') + '" placeholder="השם שלך">' +
+        '<div style="height:16px"></div><button class="btn" data-a="ob2">יאללה, מתחילים!</button>';
+    } else if (step === 2) {
+      inner = '<div style="text-align:center">' + mascot(110, 'wow') + '</div><h1 class="title" style="text-align:center">כמה להתאמן כל יום?</h1>' +
+        '<p class="mini" style="text-align:center">אפשר לשנות אחר כך בפרופיל</p>' +
+        [[30, 'רגוע', '☕'], [50, 'רציני', '💪'], [100, 'אינטנסיבי', '🔥'], [200, 'מטורף', '🚀']].map(([g, t, e]) =>
+          '<button class="btn ghost" style="margin-bottom:10px;display:flex;justify-content:space-between" data-a="obGoal" data-v="' + g + '"><span>' + e + ' ' + t + '</span><span>' + g + ' XP ביום</span></button>').join('');
+    } else if (step === 3) {
+      inner = '<div style="text-align:center">' + mascot(110, 'happy') + '</div><h1 class="title" style="text-align:center">באיזו כיתה אתה?</h1>' +
+        '<p class="mini" style="text-align:center">נתחיל משם. כל הכיתות שלפני יישארו פתוחות לתרגול.</p>' +
+        '<div class="grade-grid">' + MQ.WORLDS.map((w) => '<button class="btn ghost grade-btn" data-a="obGrade" data-v="' + w.id + '" style="--wc:' + w.color + '"><span>' + w.emoji + '</span>' + esc(w.name) + '</button>').join('') + '</div>';
+    } else {
+      const sw = worldOf(s.startWorld || 'w1') || MQ.WORLDS[0];
+      inner = '<div style="text-align:center">' + mascot(120, 'happy') + '</div><h1 class="title" style="text-align:center">מאיפה מתחילים?</h1>' +
+        '<p style="text-align:center;line-height:1.6">מבחן מיקום קצר יבדוק מה כבר יודעים, ויפתח את העולמות המתאימים — כדי שלא תשתעמם מדברים קלים.<br><span class="mini">5 שאלות בכל עולם. עוברים עם 4 נכונות. אפשר לעצור מתי שרוצים.</span></p>' +
+        '<button class="btn" data-a="startPlacement">📝 מבחן מיקום</button><div style="height:12px"></div>' +
+        '<button class="btn ghost" data-a="obSkip">' + sw.emoji + ' להתחיל מ' + esc(sw.name) + '</button>';
+    }
+    app.innerHTML = '<div class="screen"><div class="scroll" style="padding-bottom:30px;display:flex;flex-direction:column;justify-content:center">' + inner + '</div></div>';
+    if (step === 1) {
+      const inp = document.getElementById('nameIn');
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') act.ob2(); });
+    }
+  }
+
+  /* ===================== home ===================== */
+  const GREETINGS = ['מוכן לאתגר של היום?', 'כל תרגיל מקרב אותך ל-5 יחידות! 🚀', 'מתמטיקאים אמיתיים מתאמנים כל יום 💪', 'היום זה יום מצוין לפתור משוואות!', 'זוכר? קומבו מכפיל את הנקודות 🔥'];
+  function homeHtml() {
+    const s = S(); const tx = GM.todayXp(); const goal = s.dailyGoal;
+    const name = s.name ? esc(s.name) : '';
+    const greet = (name ? 'היי ' + name + '! ' : '') + GREETINGS[new Date().getDate() % GREETINGS.length];
+    let h = '<div class="hero">' + mascot(74, 'happy') + '<div class="bubble">' + greet +
+      '<div class="goal"><div class="row mini"><span class="grow">יעד יומי</span><span>' + Math.min(tx, goal) + ' / ' + goal + ' XP' + (tx >= goal ? ' ✅' : '') + '</span></div>' +
+      '<div class="bar"><i style="width:' + Math.min(100, (tx / goal) * 100) + '%"></i></div></div></div></div>';
+    if (!s.placementDone) h += '<div class="card row"><span class="big-emoji">📝</span><div class="grow"><b>מבחן מיקום</b><div class="mini">דלג ישר לרמה שלך</div></div><button class="btn small" data-a="startPlacement">התחל</button></div>';
+    const curId = GM.currentSkill();
+    MQ.WORLDS.forEach((w) => {
+      const open = GM.worldUnlocked(w.id);
+      const prog = Math.round(GM.worldProgress(w.id) * 100);
+      h += '<div class="world"><div class="world-head ' + (open ? '' : 'locked') + '" style="background:' + w.color + '" data-a="world" data-v="' + w.id + '">' +
+        '<div><h2>' + w.name + '</h2><p>' + w.sub + ' · ' + prog + '%</p></div><span class="wemoji">' + (open ? w.emoji : '🔒') + '</span></div>';
+      h += '<div class="path">';
+      GM.skillsOf(w.id).forEach((sk, i) => {
+        const st = GM.sk(sk.id); const un = GM.skillUnlocked(sk.id);
+        const gold = st.lvl >= GM.MAX_LVL; const isCur = sk.id === curId;
+        const p = gold ? 100 : Math.round(((st.lvl + st.prog / GM.LESSONS_PER_LVL) / GM.MAX_LVL) * 100);
+        const off = Math.round(Math.sin(i * 1.15) * 70);
+        h += '<div class="node-wrap" style="transform:translateX(' + off + 'px);--c:' + w.color + ';--cd:' + w.dark + ';--c2:' + w.dark + '">' +
+          (isCur ? '<div class="start-tag">' + (st.lvl === 0 ? 'התחל!' : 'המשך') + '</div>' : '') +
+          '<div class="nodebox ' + (isCur ? 'current' : '') + '">' + (un ? '<i class="ring ' + (gold ? 'g' : '') + '" style="--p:' + p + '%"></i>' : '') +
+          '<button class="node ' + (un ? '' : 'locked ') + (gold ? 'gold ' : '') + '" data-a="skill" data-v="' + sk.id + '">' +
+          (un ? sk.icon : '🔒') + (un && st.lvl > 0 ? '<span class="lvl">' + (gold ? '👑' : '⭐' + st.lvl) + '</span>' : '') + '</button></div>' +
+          '<div class="node-label">' + sk.name + '</div></div>';
+      });
+      h += '</div></div>';
+    });
+    h += '<div style="text-align:center;padding:30px 0 10px">' + mascot(90, 'wow', 'hat_grad') + '<div class="mini">בסוף הדרך: 5 יחידות! 🎓</div></div>';
+    return h;
+  }
+
+  function skillSheet(id) {
+    const sk = MQ.skillById[id]; const st = GM.sk(id); const w = worldOf(sk.world); const un = GM.skillUnlocked(id);
+    const gold = st.lvl >= GM.MAX_LVL;
+    const acc = st.total ? Math.round((st.correct / st.total) * 100) + '%' : '—';
+    let body = '<div class="row"><span style="font-size:46px">' + sk.icon + '</span><div class="grow"><h3>' + sk.name + '</h3><div class="mini">' + w.name + ' · ' + w.sub + '</div></div></div>';
+    if (!un) {
+      body += '<p style="margin:16px 0;line-height:1.6">🔒 הנושא נעול. ' + (GM.worldUnlocked(sk.world) ? 'סיימו את הנושא הקודם (רמה 1) כדי לפתוח אותו.' : 'העולם הזה נעול — סיימו את העולם הקודם או עשו <b>מבחן קפיצה</b>.') + '</p>';
+      if (!GM.worldUnlocked(sk.world)) body += '<button class="btn gold" data-a="jump" data-v="' + sk.world + '">🚀 מבחן קפיצה</button>';
+    } else {
+      body += '<div style="margin:16px 0 6px;font-size:22px;letter-spacing:3px">' + Array.from({ length: GM.MAX_LVL }, (_, i) => (i < st.lvl ? (gold ? '👑' : '⭐') : '<span style="opacity:.25">⭐</span>')).join('') + '</div>';
+      body += '<div class="mini" style="margin-bottom:6px">' + (gold ? 'רמת זהב! שולטים בנושא 🏆' : st.lvl === 0 ? 'שיעור ראשון פותח את הנושא הבא' : 'רמה ' + st.lvl + ' מתוך ' + GM.MAX_LVL + ' · עוד ' + (GM.LESSONS_PER_LVL - st.prog) + ' שיעורים לרמה הבאה') + '</div>';
+      if (!gold) body += '<div class="bar purple" style="margin-bottom:12px"><i style="width:' + (st.lvl === 0 ? 0 : (st.prog / GM.LESSONS_PER_LVL) * 100) + '%"></i></div>';
+      body += '<div class="grid2" style="margin-bottom:16px"><div class="stat"><span class="e">🎯</span><div><b>' + acc + '</b><small>דיוק</small></div></div><div class="stat"><span class="e">📊</span><div><b>' + ['קל', 'קל', 'בינוני', 'בינוני', 'קשה', 'קשה'][st.lvl] + '</b><small>רמת קושי</small></div></div></div>';
+      body += '<button class="btn" style="background:' + w.color + ';box-shadow:0 4px 0 ' + w.dark + '" data-a="startLesson" data-v="' + id + '">' + (gold ? '🏆 תרגול זהב' : st.lvl === 0 ? '▶ התחל שיעור' : '▶ שיעור לרמה ' + (st.lvl + 1)) + '</button>';
+    }
+    sheet(body);
+  }
+
+  function sheet(html, center) {
+    closeSheet();
+    const o = document.createElement('div'); o.className = 'overlay' + (center ? ' center-modal' : ''); o.id = 'ovl';
+    o.innerHTML = '<div class="sheet">' + html + '</div>';
+    o.addEventListener('click', (e) => { if (e.target === o) closeSheet(); });
+    document.body.appendChild(o);
+  }
+  function closeSheet() { const o = document.getElementById('ovl'); if (o) o.remove(); }
+
+  /* ===================== challenges ===================== */
+  function challengesHtml() {
+    const s = S(); GM.ensureQuests();
+    let h = '<h2 class="title">⚡ אתגרים</h2>';
+    h += '<div class="card row"><span class="big-emoji">⚡</span><div class="grow"><h3 style="margin:0">ריצת בזק</h3><div class="mini">60 שניות · כמה שיותר תשובות נכונות<br>שיא: <b>' + s.stats.lightningBest + '</b></div></div><button class="btn small gold" data-a="lightning">יאללה!</button></div>';
+    const mc = s.mistakes.length;
+    h += '<div class="card row"><span class="big-emoji">💪</span><div class="grow"><h3 style="margin:0">חיזוק</h3><div class="mini">' + (mc ? 'תרגול על נושאים שטעית בהם (' + mc + ')' : 'אין טעויות לחזק — מעולה! 🎉') + '</div></div><button class="btn small" data-a="review" ' + (mc ? '' : 'disabled') + '>תרגול</button></div>';
+    h += '<div class="card"><h3>🎯 משימות יומיות</h3>';
+    s.quests.list.forEach((q) => {
+      const info = GM.questInfo(q);
+      h += '<div class="quest"><span class="e">' + (q.done ? '✅' : info.e) + '</span><div class="grow"><b style="font-size:15px">' + info.text + '</b><div class="bar ' + (q.done ? 'green' : '') + '" style="margin-top:6px"><i style="width:' + (q.p / q.n) * 100 + '%"></i></div><div class="mini" style="margin-top:3px">' + q.p + ' / ' + q.n + '</div></div><span class="price">+' + info.gems + '💎</span></div>';
+    });
+    h += '<div class="quest"><span class="e">' + (s.quests.chest ? '🎁' : '🧰') + '</span><div class="grow"><b>תיבת אוצר</b><div class="mini">' + (s.quests.chest ? 'נפתחה היום! חוזרים מחר למשימות חדשות' : 'השלימו את כל 3 המשימות') + '</div></div><span class="price">+40💎</span></div></div>';
+    // weekly chart
+    const days = []; const names = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'];
+    for (let i = 6; i >= 0; i--) { const t = Date.now() - i * 86400000; const k = GM.today(t); days.push({ k, xp: s.history[k] || 0, n: names[new Date(t).getDay()], today: i === 0 }); }
+    const mx = Math.max(s.dailyGoal, ...days.map((d) => d.xp));
+    h += '<div class="card"><h3>📈 XP בשבוע האחרון</h3><div class="week">' + days.map((d) => '<div class="col ' + (d.today ? 'today' : '') + '"><b>' + (d.xp || '') + '</b><i style="height:' + Math.max(3, (d.xp / mx) * 80) + 'px"></i><span>' + d.n + '</span></div>').join('') + '</div></div>';
+    return h;
+  }
+
+  /* ===================== achievements ===================== */
+  function achHtml() {
+    const s = S(); const got = GM.ACH.filter((a) => s.ach[a.id]).length;
+    let h = '<h2 class="title">🏆 הישגים <span class="mini">' + got + ' / ' + GM.ACH.length + '</span></h2><div class="grid3">';
+    GM.ACH.forEach((a) => { h += '<div class="badge ' + (s.ach[a.id] ? '' : 'no') + '"><span class="e">' + a.e + '</span><b>' + a.n + '</b><small>' + a.d + '</small><small class="price">+' + a.g + '💎</small></div>'; });
+    return h + '</div>';
+  }
+
+  /* ===================== shop ===================== */
+  function shopHtml() {
+    const s = S();
+    let h = '<h2 class="title">🛒 חנות <span class="price" style="font-size:18px">💎 ' + s.gems + '</span></h2>';
+    h += '<div class="card row">' + mascot(80, 'happy') + '<div class="grow mini">מרוויחים יהלומים משיעורים, משימות יומיות, הישגים ועליית רמה. אין פה שום דבר בכסף אמיתי!</div></div>';
+    const sections = [['consumable', 'שדרוגים'], ['chest', '🎁 תיבות הפתעה'], ['skin', '🎨 האוסף שלי — סקינים לפאי'], ['streak', '🔥 סקינים של רצף'], ['hat', 'אביזרים לפאי'], ['theme', 'ערכות צבע']];
+    sections.forEach(([kind, title]) => {
+      h += '<h3>' + title + '</h3>';
+      if (kind === 'chest') { h += chestsHtml(); return; }
+      if (kind === 'skin') { h += skinCollectionHtml(); return; }
+      if (kind === 'streak') { h += streakSkinsHtml(); return; }
+      GM.SHOP.filter((x) => x.kind === kind).forEach((x) => { h += item(x); });
+    });
+    function item(x) {
+      let btn;
+      const owned = s.owned.includes(x.id) || x.id === 'skin_classic';
+      if (x.kind === 'consumable') {
+        const extra = x.id === 'freeze' ? ' (יש לך ' + s.freezes + ')' : x.id === 'boost' && GM.boostOn() ? ' (פעיל עוד ' + Math.ceil((s.boostUntil - Date.now()) / 60000) + ' דק׳)' : '';
+        x = Object.assign({}, x, { d: x.d + extra });
+        btn = '<button class="btn small" data-a="buy" data-v="' + x.id + '" ' + (s.gems < x.price ? 'disabled' : '') + '>' + x.price + '💎</button>';
+      } else if (owned) {
+        btn = '<button class="in-bag" data-a="tab" data-v="bag">✔ בתיק</button>';
+      } else btn = '<button class="btn small" data-a="buy" data-v="' + x.id + '" ' + (s.gems < x.price ? 'disabled' : '') + '>' + x.price + '💎</button>';
+      const preview = x.kind === 'hat' ? mascot(48, 'happy', x.id) : x.kind === 'skin' ? mascot(56, 'happy', undefined, x.id) : '<span class="e">' + x.e + '</span>';
+      return '<div class="shop-item">' + preview + '<div class="grow"><b>' + x.n + '</b><div class="mini">' + x.d + '</div></div>' + btn + '</div>';
+    }
+    return h;
+  }
+
+  /* ===================== chests & skins ===================== */
+  const CHEST_LOOK = {
+    chest_wood: { body: '#a16207', dark: '#713f12', band: '#78350f', lock: '#fbbf24', glow: 'rgba(251,191,36,.5)' },
+    chest_silver: { body: '#94a3b8', dark: '#475569', band: '#e2e8f0', lock: '#38bdf8', glow: 'rgba(56,189,248,.6)' },
+    chest_legend: { body: '#7c3aed', dark: '#4c1d95', band: '#facc15', lock: '#f43f5e', glow: 'rgba(250,204,21,.8)' }
+  };
+  function chestSvg(id, size, open) {
+    const c = CHEST_LOOK[id];
+    const lid = open
+      ? '<path d="M14 40 L86 40 L80 12 L20 12 Z" fill="' + c.dark + '" transform="rotate(-24 14 40)"/>'
+      : '<path d="M12 46 Q12 22 50 20 Q88 22 88 46 Z" fill="' + c.body + '" stroke="' + c.dark + '" stroke-width="3"/><path d="M44 20 L56 20 L56 46 L44 46 Z" fill="' + c.band + '"/>';
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 100 100" class="chest-svg">' +
+      '<ellipse cx="50" cy="92" rx="38" ry="5" fill="rgba(0,0,0,.18)"/>' +
+      '<rect x="12" y="44" width="76" height="44" rx="6" fill="' + c.body + '" stroke="' + c.dark + '" stroke-width="3"/>' +
+      '<rect x="12" y="56" width="76" height="5" fill="' + c.dark + '" opacity=".35"/>' +
+      '<rect x="44" y="44" width="12" height="44" fill="' + c.band + '"/>' + lid +
+      (open ? '' : '<rect x="42" y="40" width="16" height="16" rx="4" fill="' + c.lock + '" stroke="' + c.dark + '" stroke-width="2"/><circle cx="50" cy="47" r="2.5" fill="' + c.dark + '"/>') +
+      (id === 'chest_legend' ? '<text x="16" y="38" font-size="12">✨</text><text x="74" y="30" font-size="10">✨</text>' : '') + '</svg>';
+  }
+  function oddsText(ch) {
+    const total = Object.values(ch.odds).reduce((a, b) => a + b, 0);
+    const chips = Object.entries(ch.odds).filter(([, v]) => v > 0).map(([r, v]) => '<span class="rar" style="background:' + GM.RARITY[r].c + '">' + GM.RARITY[r].n + ' <span dir="ltr">' + Math.max(1, Math.round((v / total) * (1 - ch.gems) * 100)) + '%</span></span>');
+    return '<div class="odds">' + chips.join('') + '<span class="rar" style="background:#06b6d4">💎 <span dir="ltr">' + Math.round(ch.gems * 100) + '%</span></span></div>' +
+      'יהלומים: <span dir="ltr">' + ch.gemRange[0] + '–' + ch.gemRange[1] + '</span> 💎';
+  }
+  function chestsHtml() {
+    const s = S();
+    return GM.CHESTS.map((ch) => '<div class="shop-item chest-item ' + ch.id + '"><span class="chest-pic">' + chestSvg(ch.id, 64) + '</span><div class="grow"><b>' + ch.n + '</b><div class="mini">' + oddsText(ch) + '</div></div>' +
+      '<button class="btn small" data-a="openChest" data-v="' + ch.id + '" ' + (s.gems < ch.price ? 'disabled' : '') + '>' + ch.price + '💎</button></div>').join('') +
+      '<p class="mini" style="text-align:center">סקין שכבר יש לך הופך לחצי מהערך שלו ביהלומים 💎</p>';
+  }
+  function rarityTag(r) { return '<span class="rar" style="background:' + GM.RARITY[r].c + '">' + GM.RARITY[r].n + '</span>'; }
+  /* skin card in the shop (bag=false): owned → "✔ בתיק"; in the backpack (bag=true): tap to wear */
+  function skinCard(id, name, sub, r, owned, bag) {
+    const cur = (S().skin || 'skin_classic') === id;
+    const on = bag && cur;
+    const act = bag ? (owned && !cur ? ' data-a="equip" data-v="' + id + '"' : '') : (owned ? ' data-a="tab" data-v="bag"' : '');
+    const label = bag ? (cur ? '✓ לובש עכשיו' : 'לחצו ללבוש') : owned ? '✔ בתיק' : sub;
+    return '<div class="skin-card ' + (owned ? '' : 'locked') + (on ? ' on' : '') + (!bag && owned ? ' got' : '') + '"' + act + '>' +
+      '<div class="sc-pic">' + mascot(64, 'happy', bag ? undefined : 'hat_none', id) + (owned ? '' : '<span class="sc-lock">🔒</span>') + '</div>' +
+      '<b>' + name + '</b>' + (r ? rarityTag(r) : '') + '<small>' + label + '</small></div>';
+  }
+  function skinCollectionHtml() {
+    const s = S();
+    const list = GM.SKIN_INFO.filter((x) => !x.streak && !x.secret);
+    const have = list.filter((x) => s.owned.includes(x.id)).length;
+    return '<p class="mini">אספת ' + have + ' מתוך ' + list.length + ' — הסקינים יוצאים מתיבות הפתעה! מה שיש לך מחכה ב🎒 תיק הגב.</p><div class="skin-grid">' +
+      list.map((x) => skinCard(x.id, x.n, 'יוצא מתיבה', x.r, s.owned.includes(x.id), false)).join('') + '</div>';
+  }
+  function streakSkinsHtml() {
+    const s = S();
+    return '<p class="mini">אי אפשר לקנות אותם ואי אפשר לקבל אותם מתיבה — רק עם רצף ימים! (השיא שלך: ' + s.bestStreak + ' ימים)</p>' +
+      GM.SKIN_INFO.filter((x) => x.streak).map((x) => {
+        const owned = s.owned.includes(x.id);
+        const p = Math.min(100, Math.round((s.bestStreak / x.streak) * 100));
+        const btn = owned ? '<button class="in-bag" data-a="tab" data-v="bag">✔ בתיק</button>' : '<span class="mini">🔒</span>';
+        return '<div class="shop-item streak-skin ' + (owned ? 'got' : '') + '">' + mascot(60, 'happy', owned ? undefined : 'hat_none', x.id) +
+          '<div class="grow"><b>' + x.n + '</b> ' + rarityTag(x.r) + '<div class="mini">' + x.d + '</div>' +
+          (owned ? '<div class="mini" style="color:var(--ok-d);font-weight:800">✅ הושג!</div>' : '<div class="mini">רצף של ' + x.streak + ' ימים · ' + Math.min(s.bestStreak, x.streak) + '/' + x.streak + '</div><div class="bar" style="height:10px;margin-top:4px"><i style="width:' + p + '%"></i></div>') +
+          '</div>' + btn + '</div>';
+      }).join('');
+  }
+
+  /* ===================== backpack ===================== */
+  function bagHtml() {
+    const s = S();
+    const has = (id) => s.owned.includes(id);
+    const curSkin = s.skin || 'skin_classic', curHat = s.hat || 'hat_none', curTheme = s.theme || 'theme_light';
+    const skinName = (GM.SKIN_INFO.find((x) => x.id === curSkin) || { n: 'פאי קלאסי' }).n;
+    const shopItem = (id) => GM.SHOP.find((x) => x.id === id);
+    const hatName = curHat === 'hat_none' ? 'בלי אביזר' : (shopItem(curHat) || { n: '' }).n;
+    const themeName = curTheme === 'theme_light' ? 'קלאסי' : (shopItem(curTheme) || { n: '' }).n;
+
+    const skins = [{ id: 'skin_classic', n: 'פאי קלאסי', r: null }].concat(GM.SKIN_INFO.filter((x) => has(x.id)));
+    const hats = [{ id: 'hat_none', n: 'בלי אביזר' }].concat(GM.SHOP.filter((x) => x.kind === 'hat' && has(x.id)));
+    const themes = [{ id: 'theme_light', n: 'קלאסי', e: '☀️' }].concat(GM.SHOP.filter((x) => x.kind === 'theme' && has(x.id)));
+    const allSkins = GM.SKIN_INFO.filter((x) => !x.secret || has(x.id)).length + 1, allHats = GM.SHOP.filter((x) => x.kind === 'hat').length + 1, allThemes = GM.SHOP.filter((x) => x.kind === 'theme').length + 1;
+
+    const card = (id, cur, pic, name, extra) => '<div class="skin-card' + (cur ? ' on' : '') + '"' + (cur ? '' : ' data-a="equip" data-v="' + id + '"') + '>' +
+      '<div class="sc-pic">' + pic + '</div><b>' + name + '</b>' + (extra || '') + '<small>' + (cur ? '✓ בשימוש' : 'לחצו לבחור') + '</small></div>';
+
+    let h = '<h2 class="title">🎒 תיק הגב שלי</h2>';
+    h += '<div class="card bag-hero">' + mascot(110, 'happy') +
+      '<div class="grow"><b style="font-size:18px">ככה פאי נראה עכשיו</b>' +
+      '<div class="mini">🎨 סקין: <b>' + skinName + '</b></div>' +
+      '<div class="mini">🎩 אביזר: <b>' + hatName + '</b></div>' +
+      '<div class="mini">🌈 ערכת צבע: <b>' + themeName + '</b></div></div></div>';
+
+    h += '<h3>🎨 סקינים <span class="bag-count">' + skins.length + '/' + allSkins + '</span></h3><div class="skin-grid">' +
+      skins.map((x) => skinCard(x.id, x.n, '', x.r, true, true)).join('') + '</div>';
+    h += '<h3>🎩 אביזרים <span class="bag-count">' + hats.length + '/' + allHats + '</span></h3><div class="skin-grid">' +
+      hats.map((x) => card(x.id, curHat === x.id, mascot(64, 'happy', x.id), x.n)).join('') + '</div>';
+    h += '<h3>🌈 ערכות צבע <span class="bag-count">' + themes.length + '/' + allThemes + '</span></h3><div class="skin-grid">' +
+      themes.map((x) => card(x.id, curTheme === x.id, '<span class="bag-emo">' + x.e + '</span>', x.n)).join('') + '</div>';
+
+    const missing = (allSkins - skins.length) + (allHats - hats.length) + (allThemes - themes.length);
+    h += '<div class="card row">' + mascot(64, 'wink') + '<div class="grow mini">' +
+      (missing ? 'עוד ' + missing + ' דברים מחכים לך! קונים ופותחים תיבות בחנות, וסקינים מיוחדים מקבלים מרצף ימים 🔥' : 'וואו! אספת הכל! אתה אלוף אמיתי 🏆') +
+      '</div><button class="btn small" data-a="tab" data-v="shop">🛒 לחנות</button></div>';
+    return h;
+  }
+
+  /* opening animation */
+  function chestFx(t) {
+    const a = audio(); if (!a) return;
+    const t0 = a.currentTime + 0.01;
+    if (t === 'shake') { for (let i = 0; i < 8; i++) noise(a, t0 + i * 0.16, 0.06, 0.35 + i * 0.05, 900 + i * 120); return; }
+    const big = { common: 0, rare: 1, epic: 2, legendary: 3, gems: 1 }[t] || 0;
+    noise(a, t0, 0.35, 0.5, 2500);
+    [523, 659, 784, 1046, 1318, 1568].slice(0, 3 + big).forEach((f, i) => osc(a, f, t0 + 0.05 + i * 0.08, 0.35, 'triangle', 0.13));
+    if (big >= 2) [1046, 1318, 1568, 2093].forEach((f) => osc(a, f, t0 + 0.6, 0.9, 'sine', 0.07));
+    if (big >= 3) { noise(a, t0 + 0.55, 0.15, 0.6, 140); noise(a, t0 + 0.8, 0.15, 0.6, 140); }
+  }
+  function openChestFlow(id) {
+    const ch = GM.CHESTS.find((c) => c.id === id);
+    const res = GM.openChest(id);
+    if (typeof res === 'string') { sheet('<h3>' + res + '</h3><button class="btn" data-a="closeSheet">אוקיי</button>', true); return; }
+    const old = document.getElementById('chestOpen'); if (old) old.remove();
+    const prevKey = keyHandler; keyHandler = () => {};
+    const el = document.createElement('div'); el.id = 'chestOpen'; el.className = 'co ' + id;
+    el.innerHTML = '<div class="gp-rays"></div><div class="co-box"><div class="co-title">' + ch.n + '</div><div class="co-chest shaking">' + chestSvg(id, 170) + '</div><div class="co-hint">פותחים... 🤞</div></div>';
+    document.body.appendChild(el);
+    chestFx('shake');
+    setTimeout(() => {
+      const r = res.kind === 'gems' ? 'gems' : res.rarity;
+      const color = res.kind === 'gems' ? '#06b6d4' : GM.RARITY[res.rarity].c;
+      el.classList.add('revealed'); el.style.setProperty('--rc', color);
+      chestFx(r);
+      let inner = '<div class="co-chest opened">' + chestSvg(id, 120, true) + '</div>';
+      if (res.kind === 'gems') {
+        inner += '<div class="co-prize gems">💎</div><div class="co-name">+' + res.gems + ' יהלומים!</div>';
+      } else {
+        const info = GM.skinInfo(res.skin);
+        inner += '<div class="co-prize">' + mascot(150, 'star', 'hat_none', res.skin) + '</div>' + rarityTag(res.rarity) +
+          '<div class="co-name">' + info.n + '</div>' +
+          (res.dup ? '<div class="co-sub">כבר יש לך אותו — קיבלת במקום <b>+' + res.gems + '💎</b></div>' : '<div class="co-sub">🆕 סקין חדש לאוסף!</div>');
+      }
+      const again = S().gems >= ch.price;
+      inner += '<div class="co-btns">' + (res.kind === 'skin' && !res.dup ? '<button class="btn gold" data-a="chestWear" data-v="' + res.skin + '">לבוש עכשיו! 😎</button>' : '') +
+        (again ? '<button class="btn" data-a="chestAgain" data-v="' + id + '">עוד אחת! (' + ch.price + '💎)</button>' : '') +
+        '<button class="btn ghost" data-a="chestClose">סגירה</button></div>';
+      el.querySelector('.co-box').innerHTML = inner;
+      const big = { common: 25, rare: 60, epic: 110, legendary: 170, gems: 60 }[r];
+      confetti(big);
+      burst(innerWidth / 2, innerHeight * 0.42, 24, 160, res.kind === 'gems' ? ['💎', '✨'] : ['⭐', '✨']);
+      if (r === 'epic' || r === 'legendary') fireworks(r === 'legendary' ? 6 : 3);
+      if (res.kind === 'gems') themeRush(24, 'down', ['💎', '💎', '✨']);
+      keyHandler = (e) => { if (e.key === 'Escape' || e.key === 'Enter') act.chestClose(); };
+    }, 1500);
+    act.chestClose = () => { el.remove(); keyHandler = prevKey; render(); };
+    act.chestAgain = (v) => { el.remove(); keyHandler = prevKey; openChestFlow(v); };
+    act.chestWear = (v) => { S().skin = v; GM.save(); el.remove(); keyHandler = prevKey; render(); };
+  }
+
+  /* ===================== profile ===================== */
+  function profileHtml() {
+    const s = S(); const L = GM.playerLevel(s.xp); const a = GM.lvlStart(L), b = GM.lvlStart(L + 1);
+    const acc = s.stats.answered ? Math.round((s.stats.correct / s.stats.answered) * 100) : 0;
+    const golds = MQ.SKILLS.filter((x) => GM.sk(x.id).lvl >= GM.MAX_LVL).length;
+    let h = '<div style="text-align:center">' + mascot(120, 'happy') + '<h2 style="margin:6px 0">' + esc(s.name || 'מתמטיקאי') + '</h2><div class="mini">רמה ' + L + ' · ' + s.xp.toLocaleString() + ' XP</div>' +
+      '<div class="bar purple" style="margin:10px auto;max-width:320px"><i style="width:' + ((s.xp - a) / (b - a)) * 100 + '%"></i></div><div class="mini">עוד ' + (b - s.xp) + ' XP לרמה ' + (L + 1) + '</div></div>';
+    h += '<div class="grid2" style="margin:16px 0">' +
+      st('🔥', s.streak, 'רצף נוכחי') + st('🏅', s.bestStreak, 'רצף שיא') + st('✅', s.stats.correct, 'תשובות נכונות') + st('🎯', acc + '%', 'דיוק') +
+      st('⚡', s.stats.bestCombo, 'קומבו שיא') + st('📚', s.stats.lessons, 'שיעורים') + st('💯', s.stats.perfect, 'שיעורים מושלמים') + st('👑', golds, 'נושאים בזהב') + '</div>';
+    function st(e, v, t) { return '<div class="stat"><span class="e">' + e + '</span><div><b>' + v + '</b><small>' + t + '</small></div></div>'; }
+    h += '<div class="card"><h3>⚙️ הגדרות</h3>' +
+      '<div class="row" style="margin-bottom:12px"><span class="grow">צלילים</span><button class="btn small ghost" data-a="sound">' + (s.sound ? '🔊 פועל' : '🔇 כבוי') + '</button></div>' +
+      '<div class="row" style="margin-bottom:12px"><span class="grow">פאי מדבר בשפת פאי 🐥</span><button class="btn small ghost" data-a="voiceToggle">' + (s.voice !== false ? '🗣️ פועל' : '🤐 כבוי') + '</button></div>' +
+      '<div class="mini" style="margin-bottom:6px">יעד יומי</div><div class="seg" style="margin-bottom:12px">' + [30, 50, 100, 200].map((g) => '<button class="btn small ghost ' + (s.dailyGoal === g ? 'on' : '') + '" data-a="goal" data-v="' + g + '">' + g + '</button>').join('') + '</div>' +
+      '<div class="row" style="margin-bottom:12px"><span class="grow">שם</span><button class="btn small ghost" data-a="rename">✏️ שינוי</button></div>' +
+      '<div class="row"><span class="grow">מבחן מיקום</span><button class="btn small ghost" data-a="startPlacement">📝 שוב</button></div></div>';
+    const reps = s.reports || [];
+    if (reps.length) {
+      h += '<div class="card"><h3>🚩 תרגילים שסימנתי (' + reps.length + ')</h3><p class="mini">אפשר להעתיק ולשלוח לבדיקה.</p>' +
+        reps.map((r) => '<div style="border-bottom:2px solid var(--line);padding:8px 0;font-size:14px"><b>' + esc(r.skill) + '</b><div dir="auto">' + esc(r.q) + '</div><div class="mini">האפליקציה: <span dir="ltr">' + esc(r.app) + '</span> · אני: <span dir="ltr">' + esc(r.mine) + '</span></div></div>').join('') +
+        '<div class="grid2" style="margin-top:10px"><button class="btn small ghost" data-a="copyReports">📋 העתקה</button><button class="btn small ghost" data-a="clearReports">🗑️ ניקוי</button></div></div>';
+    }
+    h += '<div class="card"><h3>💾 גיבוי והעברה לאייפון</h3><p class="mini" style="line-height:1.6">ההתקדמות נשמרת על המכשיר הזה. כדי להעביר אותה למכשיר אחר: מעתיקים את קוד הגיבוי, ובמכשיר החדש לוחצים "שחזור" ומדביקים.</p>' +
+      '<div class="grid2"><button class="btn small ghost" data-a="export">📤 קוד גיבוי</button><button class="btn small ghost" data-a="import">📥 שחזור</button></div></div>';
+    h += '<div style="text-align:center;margin:20px 0"><button class="btn small ghost" style="color:var(--bad)" data-a="reset">איפוס כל ההתקדמות</button></div>';
+    h += '<div class="card creator-code"><h3>🔑 קוד יוצר</h3>' +
+      '<div class="row"><input class="input grow" id="sc" maxlength="30" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="כתבו כאן את הקוד">' +
+      '<button class="btn small" data-a="secretOk">פתיחה</button></div>' +
+      '<div class="mini" id="scMsg" style="min-height:18px;margin-top:6px;color:var(--bad);font-weight:700"></div></div>';
+    return h;
+  }
+
+  /* ===================== lesson / test sessions ===================== */
+  function genQuestions(list, avoid) {
+    // list: [{skill, d}] → unique questions
+    const out = []; const seen = new Set(avoid || []);
+    for (const it of list) {
+      let q = null;
+      for (let t = 0; t < 40; t++) { const c = MQ.build(it.skill, it.d, rng, it.opts); if (!seen.has(c.id)) { q = c; break; } }
+      if (!q) q = MQ.build(it.skill, it.d, rng, it.opts);
+      seen.add(q.id); out.push(q);
+    }
+    return out;
+  }
+
+  function startSession(kind, cfg) {
+    session = Object.assign({ kind, queue: [], idx: 0, combo: 0, mistakes: 0, xp: 0, solved: 0, answered: 0, correct: 0, start: Date.now(), cur: null, input: '', fields: [], focus: 0, sel: null, locked: false, msg: '' }, cfg);
+    session.total = session.queue.length;
+    // lessons & reviews continue the combo from the previous lesson (it only breaks on a mistake)
+    const carried = (kind === 'lesson' || kind === 'review') ? (S().combo || 0) : 0;
+    session.combo = carried;
+    nextQuestion();
+    if (carried >= 2) setTimeout(() => banner('🔥 ממשיכים מקומבו x' + carried + '!<small>אל תשבור את הרצף!</small>', 't1'), 250);
+  }
+  const carriesCombo = (s) => s.kind === 'lesson' || s.kind === 'review';
+
+  function startLesson(id) {
+    closeSheet();
+    const st = GM.sk(id);
+    // difficulty follows the level being worked towards; first 2 questions are a warm-up one step easier
+    const dl = st.lvl === 0 ? 1 : st.lvl >= GM.MAX_LVL ? 3 : MQ.diffForLevel(st.lvl + 1);
+    const list = []; for (let i = 0; i < GM.LESSON_LEN; i++) list.push({ skill: id, d: i < 2 && dl > 1 ? dl - 1 : dl });
+    startSession('lesson', { skillId: id, queue: genQuestions(list) });
+  }
+
+  function startReview() {
+    const ms = S().mistakes.slice(-12); if (!ms.length) return;
+    const list = []; for (let i = 0; i < GM.LESSON_LEN; i++) { const id = ms[(ms.length - 1 - i + ms.length * 10) % ms.length]; list.push({ skill: id, d: Math.max(1, MQ.diffForLevel(GM.sk(id).lvl)) }); }
+    startSession('review', { queue: genQuestions(rng.shuffle(list)) });
+  }
+
+  function startPlacement() {
+    closeSheet();
+    const from = Math.max(0, MQ.WORLDS.findIndex((w) => w.id === (S().startWorld || 'w1')));
+    startSession('placement', { worldIdx: from, fromIdx: from, worldCorrect: 0, worldAsked: 0, passed: [], queue: placementBlock(from), perWorld: 5 });
+  }
+  function placementBlock(wi) {
+    const w = MQ.WORLDS[wi]; const sks = rng.shuffle(GM.skillsOf(w.id)).slice(0, 5);
+    while (sks.length < 5) sks.push(rng.pick(GM.skillsOf(w.id)));
+    return genQuestions(sks.map((s) => ({ skill: s.id, d: 2 })));
+  }
+
+  function startJump(worldId) {
+    closeSheet();
+    const wi = MQ.WORLDS.findIndex((w) => w.id === worldId);
+    const prev = MQ.WORLDS[wi - 1];
+    const sks = GM.skillsOf(prev.id);
+    const list = []; for (let i = 0; i < 8; i++) list.push({ skill: sks[i % sks.length].id, d: 2 });
+    startSession('jump', { target: worldId, prevWorld: prev.id, queue: genQuestions(rng.shuffle(list)) });
+  }
+
+  function nextQuestion() {
+    const s = session;
+    if (s.idx >= s.queue.length) return endSession();
+    s.cur = s.queue[s.idx];
+    if (window.MQScratch) MQScratch.reset();   // fresh scratch paper for every question
+    s.input = ''; s.fields = Array(s.cur.view.n || 0).fill(''); s.focus = 0; s.sel = null; s.locked = false; s.msg = '';
+    renderLesson();
+  }
+
+  function progressPct() {
+    const s = session;
+    if (s.kind === 'placement') return (s.worldAsked / s.perWorld) * 100;
+    return (s.solved / s.total) * 100;
+  }
+
+  /* ---------- Pi reads the question (speech bubble + voice) ---------- */
+  let spokenQ = null;
+  function piQuestionHtml(q) {
+    const talker = '<div class="pi-talker" data-a="say" title="פאי יקריא שוב">' +
+      '<span class="pt-closed">' + mascot(70, 'happy') + '</span><span class="pt-open">' + mascot(70, 'wow') + '</span></div>';
+    return '<div class="pi-q">' + talker + '<div class="pi-bubble" data-a="talkSkip">' +
+      '<div class="qtext">' + q.text + '</div>' + (q.math ? '<div class="qmath">' + q.math + '</div>' : '') +
+      '<button class="say-btn" data-a="say" title="פאי יגיד שוב">🔊</button></div></div>';
+  }
+  function setTalking(on) {
+    const t = document.querySelector('.pi-talker'); if (t) t.classList.toggle('talking', on);
+    const b = document.querySelector('.say-btn'); if (b) b.classList.toggle('on', on);
+  }
+  /* "Pi language": cute chirps while the question is written into the bubble letter by letter */
+  let talk = null; // { timer, nodes:[{n, full}], qm }
+  function piBlip(ch, last, quest) {
+    const a = audio(); if (!a) return;
+    const t0 = a.currentTime + 0.005;
+    const code = ch.charCodeAt(0);
+    const f = 560 + ((code * 37) % 9) * 48;             // each letter has its own little note
+    if (last && quest) { osc(a, 620, t0, 0.16, 'sine', 0.11, 1150); return; } // "?" → rising "hmm?"
+    if (last) { osc(a, 900, t0, 0.09, 'triangle', 0.09, 760); osc(a, 1200, t0 + 0.07, 0.12, 'sine', 0.07, 1350); return; }
+    osc(a, f, t0, 0.05, 'triangle', 0.085, f * 1.28);
+    osc(a, f * 2, t0, 0.035, 'sine', 0.025, f * 2.4);  // sparkle on top
+  }
+  function finishTalk() {
+    if (!talk) return;
+    clearInterval(talk.timer);
+    talk.nodes.forEach((x) => { x.n.nodeValue = x.full; });
+    if (talk.qm) talk.qm.classList.remove('hide');
+    talk = null; setTalking(false);
+  }
+  function piTalk(fast) {
+    finishTalk();
+    const box = document.querySelector('.pi-bubble .qtext'); if (!box) return;
+    const qm = document.querySelector('.pi-bubble .qmath');
+    const nodes = []; const w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) nodes.push({ n: w.currentNode, full: w.currentNode.nodeValue });
+    const chars = nodes.reduce((s, x) => s + x.full.length, 0);
+    const quest = /\?\s*$/.test(box.textContent) || /\?/.test(qm ? qm.textContent : '');
+    if (!chars) return;
+    nodes.forEach((x) => { x.n.nodeValue = ''; });
+    if (qm) qm.classList.add('hide');
+    talk = { nodes, qm, timer: 0 };
+    setTalking(true);
+    // ~2 seconds for a normal question (faster in the lightning race), never painfully slow
+    const per = fast ? 9 : Math.max(14, Math.min(32, 2000 / chars));
+    let ni = 0, ci = 0, k = 0;
+    const me = talk;
+    me.timer = setInterval(() => {
+      if (talk !== me) return;
+      const x = nodes[ni];
+      if (!x) {
+        clearInterval(me.timer);
+        if (qm) { qm.classList.remove('hide'); qm.classList.add('pop-in'); }
+        piBlip('!', true, quest);
+        setTimeout(() => { if (talk === me) { talk = null; setTalking(false); } }, 220);
+        return;
+      }
+      const ch = x.full[ci];
+      ci++;
+      // never cut an emoji in half (surrogate pairs, variation selectors, joiners)
+      while (ci < x.full.length && /[\uDC00-\uDFFF\uFE0F\u200D\u20E3]/.test(x.full[ci])) ci++;
+      x.n.nodeValue = x.full.slice(0, ci);
+      if (ci >= x.full.length) { ni++; ci = 0; }
+      if (ch && ch.trim() && (k++ % (fast ? 3 : 2) === 0)) piBlip(ch, false, false);
+    }, per);
+  }
+  function sayQuestion(fast) { piTalk(fast); }
+  // talk automatically once per new question (if the setting is on)
+  function autoSay(q, fast) {
+    if (spokenQ === q) return;
+    spokenQ = q;
+    if (S().voice === false) return;
+    piTalk(fast);
+  }
+  // long equations: shrink the font until they fit inside the bubble
+  function fitMath() {
+    document.querySelectorAll('.pi-bubble .qmath').forEach((el) => {
+      let fs = parseFloat(getComputedStyle(el).fontSize);
+      for (let i = 0; i < 12 && el.scrollWidth > el.clientWidth + 1 && fs > 15; i++) { fs -= 1.5; el.style.fontSize = fs + 'px'; }
+    });
+  }
+  function hushPi() { finishTalk(); setTalking(false); }
+
+  function renderLesson() {
+    const s = session; const q = s.cur;
+    const skill = MQ.skillById[q.skill];
+    const mult = GM.multFor(s.combo);
+    let tag = skill.icon + ' ' + skill.name;
+    if (s.kind === 'placement') tag = '📝 מבחן מיקום · ' + MQ.WORLDS[s.worldIdx].name;
+    if (s.kind === 'jump') tag = '🚀 מבחן קפיצה · ' + skill.name;
+    let h = '<div class="screen" id="lessonScreen"><div class="lesson-top"><button class="x" data-a="quit">✕</button><div class="bar green"><i style="width:' + progressPct() + '%"></i></div>' +
+      '<button class="sc-btn" data-a="scratch" title="טיוטה">✏️</button>' +
+      '<div class="combo ' + (s.combo >= 3 ? '' : '') + '" id="comboEl">' + (s.combo >= 2 ? '🔥 ' + s.combo + (mult > 1 ? '<span class="mult">x' + mult + ' XP</span>' : '') : '') + '</div></div>';
+    h += '<div class="qbox"><div class="qtag ' + (q.isRetry ? 'retry' : '') + '">' + (q.isRetry ? '🔁 תרגיל חוזר · ' : '') + tag + '</div>';
+    h += piQuestionHtml(q);
+    h += answerArea();
+    h += '</div><div class="lesson-foot">' + (s.msg ? '<div class="toast-msg">' + s.msg + '</div>' : '') + '<button class="btn ok" id="checkBtn" data-a="check" ' + (hasInput() ? '' : 'disabled') + '>בדיקה</button></div></div>';
+    app.innerHTML = h;
+    keyHandler = lessonKeys;
+    fitMath();
+    autoSay(q);
+  }
+
+  function answerArea() {
+    const s = session; const v = s.cur.view;
+    if (v.type === 'choice') {
+      const long = v.choices.some((c) => c.replace(/<[^>]+>/g, '').length > 16);
+      return '<div class="choices ' + (long ? 'single' : '') + '">' + v.choices.map((c, i) => '<button class="choice ' + (s.sel === i ? 'sel' : '') + '" data-a="pick" data-v="' + i + '">' + c + '</button>').join('') + '</div>';
+    }
+    let h = '';
+    if (v.type === 'num') {
+      h += '<div class="answer-line"><div class="ansbox focus">' + (s.input ? fmtInput(s.input) : '<span class="ph">התשובה שלך</span>') + '<span class="caret"></span></div></div>';
+      h += '<div class="hint-line">שבר: <b dir="ltr">3/4</b> · עשרוני: <b dir="ltr">2.5</b> · שלילי: <b dir="ltr">−7</b></div>';
+    } else {
+      let t = v.template;
+      for (let i = 0; i < v.n; i++) t = t.replace('[' + i + ']', '<span class="slot ' + (s.focus === i ? 'focus ' : '') + (s.fields[i] ? '' : 'empty') + '" data-a="slot" data-v="' + i + '">' + fmtInput(s.fields[i]) + (s.focus === i ? '<span class="caret"></span>' : '') + '</span>');
+      h += '<div class="fields-line"><span class="m">' + t + '</span></div><div class="hint-line">לוחצים על תיבה כדי לבחור אותה · אפשר מספרים שליליים ושברים</div>';
+    }
+    const keys = ['7', '8', '9', 'del', '4', '5', '6', '/', '1', '2', '3', '-', '0', '.', v.type === 'fields' ? 'next' : ''];
+    h += '<div class="keypad">' + keys.map((k) => {
+      if (k === '') return '<span></span>';
+      if (k === '0') return '<button class="key wide" data-a="key" data-v="0">0</button>';
+      const lbl = { del: '⌫', '-': '−', next: '⇥' }[k] || k;
+      return '<button class="key ' + (['del', '/', '-', '.', 'next'].includes(k) ? 'op' : '') + '" data-a="key" data-v="' + k + '">' + lbl + '</button>';
+    }).join('') + '</div>';
+    return h;
+  }
+  /* html → readable plain text (fractions as a/b, powers as ^) */
+  function plain(html) {
+    const d = document.createElement('div'); d.innerHTML = html || '';
+    d.querySelectorAll('.fr').forEach((f) => f.replaceWith('(' + f.querySelector('.nu').textContent + ')/(' + f.querySelector('.de').textContent + ')'));
+    d.querySelectorAll('sup').forEach((x) => x.replaceWith('^' + x.textContent));
+    d.querySelectorAll('sub').forEach((x) => x.replaceWith('_' + x.textContent));
+    return d.textContent.replace(/\s+/g, ' ').trim();
+  }
+  const fmtInput = (t) => esc(t || '').replace(/-/g, '−');
+
+  function hasInput() {
+    const s = session; const v = s.cur.view;
+    if (v.type === 'choice') return s.sel !== null;
+    if (v.type === 'num') return s.input.length > 0;
+    return s.fields.every((f) => f.length > 0);
+  }
+
+  function typeKey(k) {
+    const s = session; if (s.locked) return;
+    const v = s.cur.view; if (v.type === 'choice') return;
+    sfx.tap();
+    let cur = v.type === 'num' ? s.input : s.fields[s.focus];
+    if (k === 'next') { s.focus = (s.focus + 1) % v.n; return refreshAnswer(); }
+    if (k === 'del') cur = cur.slice(0, -1);
+    else if (k === '-') cur = cur.startsWith('-') ? cur.slice(1) : '-' + cur;
+    else if (cur.length < 12) {
+      if (k === '.' && /[./]/.test(cur.split('/').pop())) return;
+      if (k === '/' && (cur.includes('/') || cur === '' || cur === '-')) return;
+      cur += k;
+    }
+    if (v.type === 'num') s.input = cur; else s.fields[s.focus] = cur;
+    s.msg = '';
+    refreshAnswer();
+  }
+  function refreshAnswer() {
+    // re-render only the answer region for snappy typing
+    const qbox = document.querySelector('.qbox'); if (!qbox) return;
+    const s = session;
+    const area = document.createElement('div'); area.innerHTML = answerArea();
+    const old = qbox.querySelector('.answer-line, .fields-line');
+    if (s.cur.view.type === 'num') { const nb = area.querySelector('.answer-line'); if (old && nb) old.replaceWith(nb); }
+    else { const nf = area.querySelector('.fields-line'); if (old && nf) old.replaceWith(nf); }
+    const btn = document.getElementById('checkBtn'); if (btn) btn.disabled = !hasInput();
+    const t = document.querySelector('.toast-msg'); if (t && !s.msg) t.remove();
+  }
+
+  function lessonKeys(e) {
+    const s = session; if (!s) return;
+    if (document.getElementById('fb')) { if (e.key === 'Enter') { e.preventDefault(); act.cont(); } return; }
+    if (e.key === 'Enter') { e.preventDefault(); if (hasInput()) act.check(); return; }
+    const v = s.cur.view;
+    if (v.type === 'choice') { const n = parseInt(e.key, 10); if (n >= 1 && n <= v.choices.length) act.pick(String(n - 1)); return; }
+    if (/^[0-9]$/.test(e.key)) typeKey(e.key);
+    else if (e.key === 'Backspace') typeKey('del');
+    else if (e.key === '-' || e.key === '−') typeKey('-');
+    else if (e.key === '/' ) { e.preventDefault(); typeKey('/'); }
+    else if (e.key === '.' || e.key === ',') typeKey('.');
+    else if (e.key === 'Tab' && v.type === 'fields') { e.preventDefault(); typeKey('next'); }
+    else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && v.type === 'fields') { s.focus = (s.focus + (e.key === 'ArrowRight' ? 1 : v.n - 1)) % v.n; refreshAnswer(); }
+  }
+
+  const PRAISE = ['מצוין!', 'מעולה!', 'אלוף!', 'בדיוק!', 'יפה מאוד!', 'גאוני!', 'נכון!', 'וואו!', 'מושלם!'];
+  const COMFORT = ['לא נורא!', 'כמעט!', 'טעות זה חלק מהלמידה', 'בפעם הבאה זה יצליח!'];
+
+  function doCheck() {
+    const s = session; if (s.locked || !hasInput()) return;
+    hushPi();
+    const v = s.cur.view;
+    const input = v.type === 'choice' ? s.sel : v.type === 'num' ? s.input : s.fields;
+    const r = MQ.check(s.cur, input);
+    s.lastInput = v.type === 'choice' ? plain(v.choices[s.sel]) : v.type === 'num' ? s.input.replace(/-/g, '−') : s.fields.join(' , ').replace(/-/g, '−');
+    if (r.retry) { s.msg = r.msg; const f = document.querySelector('.lesson-foot'); if (f) { const old = f.querySelector('.toast-msg'); if (old) old.remove(); f.insertAdjacentHTML('afterbegin', '<div class="toast-msg">' + r.msg + '</div>'); } return; }
+    s.locked = true; s.answered++;
+    const isTest = s.kind === 'placement' || s.kind === 'jump';
+    let xpGain = 0; const events = [];
+    if (r.ok) {
+      s.correct++; s.combo++;
+      if (!isTest || true) { s.solved++; }
+      const mult = GM.multFor(s.combo);
+      const res = GM.addXp(10 * mult); xpGain = res.gain; s.xp += res.gain; events.push.apply(events, res.events);
+      events.push.apply(events, GM.recordAnswer(s.cur.skill, true, s.combo, s.kind === 'review'));
+      // sound + animation come from celebrate() in showFeedback
+    } else {
+      if (s.combo >= 5) events.push({ type: 'comboLost', n: s.combo });
+      s.combo = 0; s.mistakes++;
+      events.push.apply(events, GM.recordAnswer(s.cur.skill, false, 0, s.kind === 'review'));
+      if (!isTest) { const again = MQ.reshuffle(Object.assign({}, s.cur, { isRetry: true }), rng); again.isRetry = true; s.queue.push(again); }
+      else s.solved++;
+      sfx.bad();
+    }
+    if (s.kind === 'placement') { s.worldAsked++; if (r.ok) s.worldCorrect++; }
+    if (carriesCombo(s)) S().combo = s.combo;
+    GM.save();
+    // mark choices
+    if (v.type === 'choice') document.querySelectorAll('.choice').forEach((b, i) => { if (i === v.correct) b.classList.add('right'); else if (i === s.sel) b.classList.add('wrong'); });
+    if (!r.ok) { const qb = document.querySelector('.qbox'); if (qb) qb.classList.add('shake'); }
+    const bar = document.querySelector('.lesson-top .bar i'); if (bar) bar.style.width = progressPct() + '%';
+    const ce = document.getElementById('comboEl');
+    if (ce) { const m = GM.multFor(s.combo); ce.innerHTML = s.combo >= 2 ? '🔥 ' + s.combo + (m > 1 ? '<span class="mult">x' + m + ' XP</span>' : '') : ''; if (r.ok && s.combo >= 3) { ce.classList.add('big'); setTimeout(() => ce.classList.remove('big'), 250); } }
+    s.pendingEvents = (s.pendingEvents || []).concat(events);
+    s.goalNow = events.some((e) => e.type === 'goal');
+    showFeedback(r.ok, xpGain);
+  }
+
+  function showFeedback(ok, xpGain) {
+    const s = session; const q = s.cur;
+    const foot = document.querySelector('.lesson-foot'); if (foot) foot.style.visibility = 'hidden';
+    let h = '<div class="feedback ' + (ok ? 'ok' : 'bad') + '" id="fb">';
+    if (ok) {
+      const m = GM.multFor(s.combo);
+      const t = cheerTier(s.combo);
+      let say = cheerText(s.combo);
+      if (S().name && Math.random() < 0.35) say = S().name + ', ' + say;
+      h += '<div class="cheer t' + t + '"><div class="cheer-pi"><div class="' + pickNew('move2', PI_MOVES) + '">' + mascot(t >= 2 ? 78 : 66, piMood(t)) + '</div></div>' +
+        '<div class="cheer-bubble"><div class="cheer-txt">' + esc(say) + '</div>' +
+        '<div class="cheer-sub">' + rng.pick(PRAISE) + ' <span class="xp-pop" dir="ltr">+' + xpGain + ' XP' + (m > 1 ? ' (x' + m + ')' : '') + '</span></div></div></div>';
+      if (s.combo === 3 || s.combo === 6 || s.combo === 10) h += '<div class="mini" style="margin-bottom:8px;color:var(--fire);font-weight:800">🔥 קומבו ' + s.combo + '! מעכשיו כל תשובה שווה x' + m + '</div>';
+      if (s.cur.isRetry) h += '<div class="mini" style="margin-bottom:8px">תיקנת את הטעות! 💪</div>';
+      if (s.goalNow) h += '<div class="mini" style="margin-bottom:8px;color:var(--gold-d);font-weight:800;font-size:15px">🎯 הגעת ליעד היומי! +100💎 — חגיגה ענקית מחכה לך בסוף השיעור 🎉</div>';
+      h += '<details style="margin-bottom:12px"><summary class="mini" style="cursor:pointer">הצגת הפתרון</summary><div class="sol"><ol>' + q.sol.map((x) => '<li>' + x + '</li>').join('') + '</ol></div></details>';
+    } else {
+      h += '<h3>' + rng.pick(COMFORT) + '</h3><div class="corr">התשובה הנכונה: ' + MQ.answerHtml(q) + '</div>';
+      h += '<div class="sol"><b>איך פותרים:</b><ol>' + q.sol.map((x) => '<li>' + x + '</li>').join('') + '</ol></div>';
+      if (s.kind === 'lesson' || s.kind === 'review') h += '<div class="mini" style="margin-bottom:10px">🔁 תרגיל דומה יחזור בסוף השיעור — הזדמנות לתקן!</div>';
+    }
+    h += '<button class="btn ' + (ok ? 'ok' : 'bad') + '" data-a="cont">המשך</button>';
+    h += '<div style="text-align:center;margin-top:10px"><button class="report-btn" data-a="report">🚩 נראה לי שיש פה טעות</button></div></div>';
+    document.body.insertAdjacentHTML('beforeend', h);
+    if (ok) celebrate(s.combo, document.querySelector('#fb .cheer-pi'));
+  }
+
+  function cont() {
+    const fb = document.getElementById('fb'); if (fb) fb.remove();
+    const s = session; if (!s) return;
+    // in-lesson level/quest popups are shown at the end
+    if (s.kind === 'placement' && s.worldAsked >= s.perWorld) return placementStep();
+    s.idx++;
+    nextQuestion();
+  }
+
+  function placementStep() {
+    const s = session; const w = MQ.WORLDS[s.worldIdx];
+    const pass = s.worldCorrect >= 4;
+    if (pass) s.passed.push(w.id);
+    if (pass && s.worldIdx + 1 < MQ.WORLDS.length) {
+      app.innerHTML = '<div class="screen"><div class="end">' + mascot(120, 'wow') + '<h1>' + w.emoji + ' עברת את ' + w.name + '!</h1><p>' + s.worldCorrect + ' מתוך ' + s.perWorld + ' נכונות. ממשיכים ל' + MQ.WORLDS[s.worldIdx + 1].name + '...</p><button class="btn" data-a="placeNext">המשך ←</button><button class="btn ghost" data-a="placeStop">לעצור כאן</button></div></div>';
+      sfx.win(); confetti(40); keyHandler = (e) => { if (e.key === 'Enter') act.placeNext(); };
+      return;
+    }
+    finishPlacement();
+  }
+  function finishPlacement() {
+    const s = session; const ev = GM.applyPlacement(s.passed);
+    const last = s.passed.length ? worldOf(s.passed[s.passed.length - 1]) : null;
+    const start = MQ.WORLDS[Math.min((s.fromIdx || 0) + s.passed.length, MQ.WORLDS.length - 1)];
+    GM.setStartWorld(start.id);
+    session = null;
+    if (!S().onboarded) { S().onboarded = true; GM.save(); }
+    app.innerHTML = '<div class="screen"><div class="end">' + mascot(130, 'happy', 'hat_grad') + '<h1>תוצאות מבחן המיקום</h1>' +
+      (last ? '<p style="font-size:18px;line-height:1.6">עברת עד <b>' + last.name + '</b> כולל! 🎉<br>כל הנושאים שם נפתחו ברמה 1.<br>ממשיכים מהעולם: <b>' + start.name + '</b></p>' : '<p style="font-size:18px;line-height:1.6">מתחילים מ<b>' + start.name + '</b> — נבנה בסיס חזק! 💪<br>אפשר תמיד לעשות מבחן קפיצה לעולם הבא.</p>') +
+      eventsHtml(ev) + '<button class="btn" data-a="home">למסלול שלי</button></div></div>';
+    if (last) { sfx.win(); confetti(); }
+    render._scrolled = false;
+    keyHandler = (e) => { if (e.key === 'Enter') act.home(); };
+  }
+
+  function eventsHtml(ev) {
+    return (ev || []).map((e, i) => {
+      const st = 'style="animation-delay:' + (0.3 + i * 0.15) + 's"';
+      if (e.type === 'quest') return '<div class="reward-line" ' + st + '>🎯 משימה הושלמה: ' + e.text + ' <span class="price">+' + e.gems + '💎</span></div>';
+      if (e.type === 'chest') return '<div class="reward-line" ' + st + '>🎁 תיבת האוצר היומית נפתחה! <span class="price">+' + e.gems + '💎</span></div>';
+      if (e.type === 'ach') return '<div class="reward-line" ' + st + '>🏆 הישג חדש: ' + e.a.e + ' ' + e.a.n + ' <span class="price">+' + e.a.g + '💎</span></div>';
+      if (e.type === 'skinUnlock') { const si = GM.skinInfo(e.skin); return '<div class="reward-line" ' + st + '>🔥 רצף מטורף! פתחת את <b>' + si.n + '</b> — לך לחנות ללבוש אותו!</div>'; }
+      if (e.type === 'goal') return '<div class="reward-line" ' + st + '>🎯 היעד היומי הושלם! <span class="price">+' + e.gems + '💎</span></div>';
+      if (e.type === 'level') return '<div class="reward-line" ' + st + '>🎖️ עלית לרמה ' + e.level + '! <span class="price">+20💎</span></div>';
+      return '';
+    }).join('');
+  }
+
+  function endSession() {
+    const s = session;
+    if (s.kind === 'placement') return finishPlacement();
+    const secs = Math.round((Date.now() - s.start) / 1000);
+    const acc = Math.round((s.correct / Math.max(1, s.answered)) * 100);
+    let res, title, extra = '';
+    if (s.kind === 'jump') {
+      const pass = s.mistakes <= 1;
+      res = GM.finishLesson({ kind: 'test', mistakes: s.mistakes });
+      if (pass) { res.events = res.events.concat(GM.applyPlacement([s.prevWorld])); title = '🚀 קפצת קדימה!'; extra = '<p style="font-size:18px">העולם <b>' + worldOf(s.target).name + '</b> נפתח בשבילך 🎉</p>'; }
+      else { title = 'כמעט! 💪'; extra = '<p>צריך לכל היותר טעות אחת כדי לקפוץ. טעית ' + s.mistakes + ' פעמים — אפשר לנסות שוב מתי שרוצים, או להמשיך במסלול.</p>'; }
+    } else {
+      res = GM.finishLesson({ kind: s.kind, skillId: s.skillId, mistakes: s.mistakes });
+      title = res.perfect ? '💯 שיעור מושלם!' : rng.pick(['כל הכבוד!', 'שיעור הושלם!', 'עבודה מעולה!']);
+    }
+    const totalXp = s.xp + res.bonusXp;
+    let h = '<div class="screen"><div class="end">' + mascot(130, res.perfect ? 'wow' : 'happy') + '<h1>' + title + '</h1>' + extra +
+      '<div class="end-stats">' +
+      '<div class="s" style="border-color:var(--gold)"><div class="h" style="background:var(--gold)">XP</div><div class="v">⭐ ' + totalXp + '</div></div>' +
+      '<div class="s" style="border-color:var(--ok);animation-delay:.12s"><div class="h" style="background:var(--ok)">דיוק</div><div class="v">🎯 ' + acc + '%</div></div>' +
+      '<div class="s" style="border-color:var(--gem);animation-delay:.24s"><div class="h" style="background:var(--gem)">זמן</div><div class="v">⏱️ ' + Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') + '</div></div></div>';
+    h += '<div class="reward-line">💎 +' + res.gems + ' יהלומים' + (res.perfect ? ' (כולל בונוס שיעור מושלם!)' : '') + '</div>';
+    if (res.levelUp) { const sk = MQ.skillById[s.skillId]; h += '<div class="reward-line" style="animation-delay:.2s">' + (res.levelUp === GM.MAX_LVL ? '👑 רמת זהב בנושא: ' + sk.name + '!' : '⭐ עלית לרמה ' + res.levelUp + ' בנושא: ' + sk.name + '!') + '</div>'; }
+    if (carriesCombo(s) && s.combo >= 2) h += '<div class="reward-line" style="animation-delay:.3s;color:var(--fire)">🔥 הקומבו שלך x' + s.combo + ' ממשיך לשיעור הבא — אל תשבור אותו!</div>';
+    h += eventsHtml((s.pendingEvents || []).concat(res.events));
+    h += '<button class="btn" data-a="' + (res.newDay ? 'streakShow' : 'home') + '">המשך</button></div></div>';
+    const allEv = (s.pendingEvents || []).concat(res.events);
+    session = null;
+    app.innerHTML = h;
+    sfx.win(); confetti(res.perfect ? 120 : 60);
+    keyHandler = (e) => { if (e.key === 'Enter') (res.newDay ? act.streakShow : act.home)(); };
+    const g = allEv.find((e) => e.type === 'goal'); if (g) setTimeout(() => goalParty(g), 700);
+  }
+
+  function streakScreen() {
+    const s = S();
+    app.innerHTML = '<div class="screen"><div class="end"><div style="font-size:110px;animation:pop .6s">🔥</div><h1 style="color:var(--fire)">' + s.streak + ' ' + (s.streak === 1 ? 'יום' : 'ימים') + ' ברצף!</h1>' +
+      '<p style="font-size:17px">' + (s.streak === 1 ? 'התחלת רצף חדש! חזור מחר כדי להגדיל אותו.' : 'אתה על גל! תמשיך מחר כדי לשמור על הרצף.') + '</p>' +
+      (s.freezes ? '<p class="mini">🧊 יש לך ' + s.freezes + ' הקפאות רצף שמגינות עליך</p>' : '<p class="mini">טיפ: אפשר לקנות 🧊 הקפאת רצף בחנות ליום שלא יוצא לתרגל</p>') +
+      '<button class="btn" data-a="home">המשך</button></div></div>';
+    sfx.win(); confetti(50);
+    keyHandler = (e) => { if (e.key === 'Enter') act.home(); };
+  }
+
+  /* ===================== lightning round ===================== */
+  let L = null;
+  function startLightning() {
+    const pool = MQ.SKILLS.filter((s) => GM.skillUnlocked(s.id) && GM.sk(s.id).lvl >= 1);
+    const use = pool.length ? pool : GM.skillsOf(S().startWorld || 'w1').slice(0, 2);
+    L = { pool: use, score: 0, end: Date.now() + 60000, misses: [], cur: null, input: '', fields: [], focus: 0, sel: null, timer: null, combo: 0 };
+    lightningNext();
+    L.timer = setInterval(() => {
+      const left = Math.max(0, Math.ceil((L.end - Date.now()) / 1000));
+      const el = document.getElementById('ltime'); if (el) { el.textContent = '⏱️ ' + left; el.classList.toggle('low', left <= 10); }
+      if (left <= 0) lightningEnd();
+    }, 250);
+  }
+  function lightningNext() {
+    const sk = rng.pick(L.pool);
+    const d = MQ.diffForLevel(GM.sk(sk.id).lvl);
+    L.cur = MQ.build(sk.id, d, rng, { forceChoice: rng.chance(0.6) });
+    if (window.MQScratch) MQScratch.reset();
+    session = { kind: 'lightning', cur: L.cur, input: '', fields: Array(L.cur.view.n || 0).fill(''), focus: 0, sel: null, locked: false, msg: '', combo: L.combo };
+    const left = Math.max(0, Math.ceil((L.end - Date.now()) / 1000));
+    let h = '<div class="screen" id="lessonScreen"><div class="lesson-top"><button class="x" data-a="lquit">✕</button><div class="timer" id="ltime">⏱️ ' + left + '</div><div class="grow" style="text-align:center;font-weight:800;font-size:20px">⚡ ' + L.score + '</div><button class="sc-btn" data-a="scratch" title="טיוטה">✏️</button><div class="combo">' + (L.combo >= 2 ? '🔥 ' + L.combo : '') + '</div></div>';
+    h += '<div class="qbox"><div class="qtag">' + sk.icon + ' ' + sk.name + '</div>' + piQuestionHtml(L.cur) + answerArea() + '</div>';
+    h += '<div class="lesson-foot"><button class="btn ok" id="checkBtn" data-a="lcheck" disabled>בדיקה</button></div></div>';
+    app.innerHTML = h;
+    fitMath();
+    autoSay(L.cur, true);
+    keyHandler = (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); if (hasInput()) act.lcheck(); return; }
+      lessonKeys(e);
+    };
+  }
+  function lightningCheck() {
+    const s = session; const v = s.cur.view;
+    const r = MQ.check(s.cur, v.type === 'choice' ? s.sel : v.type === 'num' ? s.input : s.fields);
+    if (r.retry) { const f = document.querySelector('.lesson-foot'); if (f && !f.querySelector('.toast-msg')) f.insertAdjacentHTML('afterbegin', '<div class="toast-msg">' + r.msg + '</div>'); return; }
+    const scr = document.getElementById('lessonScreen');
+    GM.recordAnswer(s.cur.skill, r.ok, r.ok ? L.combo + 1 : 0, false);
+    if (r.ok) {
+      L.score++; L.combo++; scr.classList.add('flash-ok');
+      // lightning is fast: a smaller pop that doesn't block the next question
+      const tt = cheerTier(L.combo); partySound(L.combo, Math.min(tt, 1));
+      const ms = boom(L.combo, true);
+      burst(innerWidth / 2, innerHeight * 0.18, 10 + tt * 6, 60 + tt * 20, tt >= 2 ? ['⭐', '🔥'] : null);
+      if (ms) confetti(25 + tt * 15);
+    }
+    else { L.combo = 0; L.misses.push(s.cur); sfx.bad(); scr.classList.add('flash-bad'); }
+    setTimeout(() => { if (L && Date.now() < L.end) lightningNext(); }, 280);
+  }
+  function lightningEnd(quit) {
+    if (!L) return;
+    clearInterval(L.timer); MQScratch.reset();
+    const sc = L.score, misses = L.misses; L = null; session = null;
+    if (quit) return render();
+    const res = GM.finishLightning(sc);
+    let h = '<div class="screen"><div class="scroll" style="padding-bottom:30px"><div class="end" style="padding-top:10px">' + mascot(110, res.record ? 'wow' : 'happy') + '<h1>⚡ ' + sc + ' נקודות</h1>' + (res.record && sc > 0 ? '<div class="reward-line">🏅 שיא חדש!</div>' : '<p class="mini">השיא שלך: ' + S().stats.lightningBest + '</p>') +
+      '<div class="reward-line">⭐ +' + res.xp + ' XP</div>' + eventsHtml(res.events) + '</div>';
+    if (misses.length) {
+      h += '<div class="card"><h3>📖 בוא נראה איפה טעית</h3>' + misses.slice(0, 6).map((q) => '<div style="border-bottom:2px solid var(--line);padding:8px 0"><div style="font-weight:600">' + q.text + ' ' + (q.math || '') + '</div><div class="mini" style="margin-top:4px">תשובה: ' + MQ.answerHtml(q) + '</div></div>').join('') + '</div>';
+    }
+    h += '<button class="btn" data-a="home">המשך</button></div></div>';
+    app.innerHTML = h;
+    if (sc > 0) { sfx.win(); confetti(res.record ? 100 : 40); }
+    keyHandler = (e) => { if (e.key === 'Enter') act.home(); };
+    const g = res.events.find((e) => e.type === 'goal'); if (g) setTimeout(() => goalParty(g), 700);
+  }
+
+  /* ===================== 🎯 daily goal — the BIG party ===================== */
+  function goalFanfare() {
+    const a = audio(); if (!a) return;
+    const t = a.currentTime + 0.02;
+    [523, 523, 523, 659, 784, 659, 784].forEach((f, i) => osc(a, f, t + [0, .12, .24, .36, .6, .84, .96][i], i === 4 ? 0.3 : 0.14, 'square', 0.07));
+    [0, .36, .6, .96].forEach((d) => noise(a, t + d, 0.1, 0.6, 140));
+    [523, 659, 784, 1046].forEach((f) => osc(a, f, t + 1.1, 1.2, 'triangle', 0.1));
+    [1046, 1318, 1568, 2093].forEach((f, i) => osc(a, f, t + 1.15 + i * 0.07, 0.4, 'sine', 0.08));
+    noise(a, t + 1.1, 0.5, 0.35, 3000);
+  }
+  function goalParty(g) {
+    const old = document.getElementById('gparty'); if (old) old.remove();
+    const prevKey = keyHandler;
+    const el = document.createElement('div'); el.id = 'gparty';
+    el.innerHTML = '<div class="gp-rays"></div><div class="gp-box">' +
+      '<div class="gp-trophy">🏆</div>' +
+      '<div class="gp-pi">' + mascot(130, 'star', 'hat_crown') + '</div>' +
+      '<h1 class="gp-title">היעד היומי הושלם!</h1>' +
+      '<div class="gp-sub">' + esc(S().name || 'אלוף') + ', צברת <span dir="ltr">' + g.goal + ' XP</span> היום! 🎯</div>' +
+      '<div class="gp-gems">💎 <span id="gpCount">+0</span></div>' +
+      '<button class="btn gold" data-a="goalClose">איזה כיף! ✨</button></div>';
+    document.body.appendChild(el);
+    goalFanfare();
+    confetti(160);
+    fireworks(6); setTimeout(() => fireworks(6), 1700); setTimeout(() => fireworks(4), 3400);
+    themeRush(30, 'down', ['💎', '💎', '✨', '⭐']);
+    setTimeout(() => themeRush(24, 'down', ['💎', '🎉', '💎']), 1500);
+    // count the gems up to 100
+    let n = 0; const target = g.gems;
+    const cnt = setInterval(() => {
+      n = Math.min(target, n + 3); const c = document.getElementById('gpCount'); if (c) c.textContent = '+' + n;
+      if (n % 9 === 0) tone([1400 + n * 6], 0.03, 'sine', 0.04);
+      if (n >= target) { clearInterval(cnt); const box = document.querySelector('.gp-gems'); if (box) box.classList.add('done'); }
+    }, 40);
+    keyHandler = (e) => { if (e.key === 'Enter' || e.key === 'Escape') act.goalClose(); };
+    act.goalClose = () => { clearInterval(cnt); el.classList.add('out'); setTimeout(() => el.remove(), 300); keyHandler = prevKey; const chip = document.querySelector('.topbar .gem'); if (chip) chip.textContent = '💎 ' + S().gems; };
+  }
+
+  /* secret creator skin unlocked */
+  function creatorParty() {
+    const old = document.getElementById('gparty'); if (old) old.remove();
+    const prevKey = keyHandler;
+    const el = document.createElement('div'); el.id = 'gparty'; el.className = 'creator';
+    el.innerHTML = '<div class="gp-rays"></div><div class="gp-box">' +
+      '<div class="gp-trophy">💻</div>' +
+      '<div class="gp-pi">' + mascot(140, 'star', 'hat_none', 'skin_creator') + '</div>' +
+      '<h1 class="gp-title">פאי היוצר נפתח!</h1>' +
+      '<div class="gp-sub">' + rarityTag('creator') + ' הסקין הכי סודי במשחק — רק ליוצר שבנה אותו.<br>הוא כבר עליך, ומחכה ב🎒 תיק הגב.</div>' +
+      '<button class="btn gold" data-a="goalClose">אני היוצר! 😎</button></div>';
+    document.body.appendChild(el);
+    goalFanfare();
+    confetti(160);
+    fireworks(6); setTimeout(() => fireworks(6), 1500);
+    themeRush(30, 'down', ['0', '1', '💻', '</>', '✨']);
+    keyHandler = (e) => { if (e.key === 'Enter' || e.key === 'Escape') act.goalClose(); };
+    act.goalClose = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); keyHandler = prevKey; render(); };
+  }
+
+  /* ===================== actions ===================== */
+  const act = {
+    secretOk() {
+      const i = document.getElementById('sc'); if (!i) return;
+      const r = GM.redeemCode(i.value);
+      if (r.ok) { closeSheet(); render(); creatorParty(); return; }
+      const m = document.getElementById('scMsg'); if (m) m.textContent = r.msg;
+      sfx.bad(); i.select();
+    },
+    tab(v) { tab = v; closeSheet(); render(); const sc = document.getElementById('scroller'); if (sc && v !== 'home') sc.scrollTop = 0; },
+    home() { tab = 'home'; session = null; render(); },
+    ob2() { const n = (document.getElementById('nameIn') || {}).value || ''; S().name = n.trim().slice(0, 20); GM.save(); renderOnboarding(2); },
+    obGoal(v) { S().dailyGoal = +v; GM.save(); renderOnboarding(3); },
+    obGrade(v) { GM.setStartWorld(v); sfx.tap(); renderOnboarding(4); },
+    obSkip() { S().onboarded = true; S().placementDone = true; GM.save(); render(); },
+    startPlacement() { startPlacement(); },
+    placeNext() { const s = session; s.worldIdx++; s.worldCorrect = 0; s.worldAsked = 0; s.queue = placementBlock(s.worldIdx); s.idx = 0; s.total = 5; s.solved = 0; nextQuestion(); },
+    placeStop() { finishPlacement(); },
+    skill(v) { skillSheet(v); },
+    world(v) {
+      if (GM.worldUnlocked(v)) return;
+      const w = worldOf(v); const i = MQ.WORLDS.indexOf(w); const prev = MQ.WORLDS[i - 1];
+      sheet('<div style="font-size:60px">' + w.emoji + '</div><h3>' + w.name + ' נעול</h3><p style="line-height:1.6">כדי לפתוח: מסיימים את כל הנושאים ב' + prev.name + ' (רמה 1), <b>או</b> עוברים מבחן קפיצה — 8 שאלות על ' + prev.name + ', מותר לטעות פעם אחת.</p><button class="btn gold" data-a="jump" data-v="' + v + '">🚀 מבחן קפיצה</button>', true);
+    },
+    jump(v) { startJump(v); },
+    startLesson(v) { startLesson(v); },
+    pick(v) { const s = session; if (!s || s.locked) return; s.sel = +v; sfx.tap(); document.querySelectorAll('.choice').forEach((b, i) => b.classList.toggle('sel', i === s.sel)); const b = document.getElementById('checkBtn'); if (b) b.disabled = false; },
+    key(v) { typeKey(v); },
+    slot(v) { session.focus = +v; refreshAnswer(); },
+    check() { doCheck(); },
+    cont() { cont(); },
+    quit() {
+      const s = session;
+      if (s && s.kind === 'placement') {
+        sheet('<h3>לעצור את מבחן המיקום?</h3><p>העולמות שכבר עברת יישמרו.</p><div class="grid2"><button class="btn ghost" data-a="closeSheet">להמשיך</button><button class="btn bad" data-a="placeQuit">לעצור</button></div>', true);
+        return;
+      }
+      sheet('<div style="text-align:center">' + mascot(90, 'sad') + '</div><h3 style="text-align:center">רגע, לצאת באמצע?</h3><p style="text-align:center">ההתקדמות בשיעור הזה לא תישמר.</p><div class="grid2"><button class="btn" data-a="closeSheet">להמשיך ללמוד</button><button class="btn ghost" style="color:var(--bad)" data-a="quitYes">לצאת</button></div>', true);
+    },
+    placeQuit() { closeSheet(); finishPlacement(); },
+    quitYes() { closeSheet(); MQScratch.reset(); const fb = document.getElementById('fb'); if (fb) fb.remove(); session = null; render(); },
+    closeSheet() { closeSheet(); },
+    streakShow() { streakScreen(); },
+    streakInfo() {
+      const s = S(); const done = s.lastDay === GM.today();
+      sheet('<div style="font-size:70px">🔥</div><h3>רצף של ' + s.streak + ' ימים</h3><p>' + (done ? 'כבר תרגלת היום ✅' : 'עוד לא תרגלת היום — שיעור אחד שומר על הרצף!') + '</p><p class="mini">🧊 הקפאות: ' + s.freezes + ' / 2 · רצף שיא: ' + s.bestStreak + '</p><button class="btn" data-a="closeSheet">סגור</button>', true);
+    },
+    lightning() { startLightning(); },
+    report(v, el) {
+      const s = session; if (!s || !s.cur) return;
+      const q = s.cur; const st = S();
+      st.reports = st.reports || [];
+      st.reports.unshift({ t: Date.now(), skill: MQ.skillById[q.skill].name, q: plain(q.text) + ' ' + plain(q.math), app: plain(MQ.answerHtml(q)), mine: s.lastInput || '' });
+      st.reports = st.reports.slice(0, 30); GM.save();
+      el.textContent = '✅ נשמר! אפשר לראות בפרופיל'; el.disabled = true;
+    },
+    copyReports() {
+      const txt = (S().reports || []).map((r, i) => (i + 1) + ') [' + r.skill + '] ' + r.q + '\n   תשובת האפליקציה: ' + r.app + '\n   התשובה שלי: ' + r.mine).join('\n\n');
+      try { navigator.clipboard.writeText(txt); } catch (e) { /* ignore */ }
+      const b = document.querySelector('[data-a="copyReports"]'); if (b) b.textContent = '✅ הועתק!';
+    },
+    clearReports() { S().reports = []; GM.save(); render(); },
+    scratch() {
+      const q = session && session.cur; if (!q) return;
+      MQScratch.open('<div>' + q.text + '</div>' + (q.math ? '<div class="qmath">' + q.math + '</div>' : ''));
+    },
+    lcheck() { hushPi(); lightningCheck(); },
+    say() { const s = session; if (!s || !s.cur) return; if (talk) { finishTalk(); return; } sayQuestion(s.kind === 'lightning'); },
+    talkSkip() { finishTalk(); },
+    voiceToggle() { S().voice = S().voice === false; GM.save(); render(); if (S().voice) [0, 1, 2, 3, 4, 5].forEach((i) => setTimeout(() => piBlip('פאי מדבר'[i], i === 5, false), i * 70)); },
+    lquit() { lightningEnd(true); },
+    review() { startReview(); },
+    buy(v) { const err = GM.buy(v); if (err) { sheet('<h3>' + err + '</h3><button class="btn" data-a="closeSheet">אוקיי</button>', true); return; } sfx.win(); confetti(30); render(); },
+    openChest(v) { openChestFlow(v); },
+    equip(v) {
+      if (!S().owned.includes(v) && !['skin_classic', 'hat_none', 'theme_light'].includes(v)) return;
+      if (v.startsWith('hat_')) S().hat = v; else if (v.startsWith('skin_')) S().skin = v; else S().theme = v;
+      GM.save(); sfx.tap();
+      const sc = document.getElementById('scroller'); const y = sc ? sc.scrollTop : 0, wy = window.scrollY;
+      render();
+      const sc2 = document.getElementById('scroller'); if (sc2) sc2.scrollTop = y;
+      window.scrollTo(0, wy);
+    },
+    sound() { S().sound = !S().sound; GM.save(); render(); },
+    goal(v) { S().dailyGoal = +v; GM.save(); render(); },
+    rename() { sheet('<h3>איך קוראים לך?</h3><input class="input" id="rn" maxlength="20" value="' + esc(S().name) + '"><div style="height:12px"></div><button class="btn" data-a="renameOk">שמירה</button>', true); setTimeout(() => { const i = document.getElementById('rn'); if (i) i.focus(); }, 50); },
+    renameOk() { S().name = document.getElementById('rn').value.trim().slice(0, 20); GM.save(); closeSheet(); render(); },
+    export() {
+      const code = GM.exportCode();
+      sheet('<h3>📤 קוד הגיבוי שלך</h3><p class="mini">העתיקו ושמרו (למשל בהודעה לעצמכם). במכשיר החדש: פרופיל ← שחזור.</p><textarea class="input" id="exp" rows="5" style="font-size:12px;direction:ltr;text-align:left" readonly>' + code + '</textarea><div style="height:10px"></div><button class="btn" data-a="copyExp">📋 העתקה</button>', true);
+    },
+    copyExp() { const t = document.getElementById('exp'); t.select(); try { navigator.clipboard.writeText(t.value); } catch (e) { document.execCommand('copy'); } const b = document.querySelector('[data-a="copyExp"]'); if (b) b.textContent = '✅ הועתק!'; },
+    import() { sheet('<h3>📥 שחזור התקדמות</h3><p class="mini">הדביקו כאן את קוד הגיבוי. <b>זה יחליף את ההתקדמות הנוכחית במכשיר הזה.</b></p><textarea class="input" id="imp" rows="5" style="font-size:12px;direction:ltr;text-align:left"></textarea><div style="height:10px"></div><button class="btn" data-a="importOk">שחזור</button>', true); },
+    importOk() { const ok = GM.importCode(document.getElementById('imp').value); closeSheet(); if (ok) { render._scrolled = false; tab = 'home'; render(); confetti(40); } else sheet('<h3>😕 הקוד לא תקין</h3><p>בדקו שהעתקתם את כולו.</p><button class="btn" data-a="closeSheet">אוקיי</button>', true); },
+    reset() { sheet('<h3>⚠️ איפוס הכול?</h3><p>כל הנקודות, היהלומים, הרצף וההתקדמות יימחקו <b>לצמיתות</b>. אי אפשר לבטל.</p><div class="grid2"><button class="btn" data-a="closeSheet">ביטול</button><button class="btn bad" data-a="resetYes">למחוק הכול</button></div>', true); },
+    resetYes() { GM.reset(); closeSheet(); tab = 'home'; render._scrolled = false; render(); }
+  };
+
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-a]'); if (!el) return;
+    const fn = act[el.dataset.a]; if (fn) { e.preventDefault(); fn(el.dataset.v, el); }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target && e.target.id === 'sc') { e.preventDefault(); act.secretOk(); return; }
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (window.MQScratch && MQScratch.onKey(e)) return;
+    if (document.getElementById('ovl')) { if (e.key === 'Escape') closeSheet(); return; }
+    if (keyHandler) keyHandler(e);
+  });
+  // keep streak/quests fresh when returning to the app
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !session && !L) render(); });
+
+  window.MQUI = { render, act, get session() { return session; } };
+  render();
+})();
