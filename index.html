@@ -26,6 +26,13 @@
 <script>
   // offline support when served over http(s) — not on localhost while developing
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+  // visit counter (GoatCounter: no cookies, no personal info) — only on the real website, not while developing
+  if (/\.github\.io$/.test(location.hostname)) {
+    const gc = document.createElement('script');
+    gc.async = true; gc.src = 'https://gc.zgo.at/count.js';
+    gc.dataset.goatcounter = 'https://mathquest-ari.goatcounter.com/count';
+    document.body.appendChild(gc);
+  }
 </script>
 </body>
 </html>
