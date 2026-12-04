@@ -1,5 +1,5 @@
 /* Offline support: cache app files, serve from cache, refresh in background */
-const CACHE = 'mathquest-v19';
+const CACHE = 'mathquest-v20';
 const FILES = ['./', './index.html', './css/style.css', './js/core.js', './js/curriculum.js', './js/engine.js', './js/game.js', './js/scratch.js', './js/ui.js',
   './icon.svg', './icon-180.png', './icon-192.png', './icon-512.png', './manifest.webmanifest'];
 

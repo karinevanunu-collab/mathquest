@@ -1143,7 +1143,7 @@
     const start = MQ.WORLDS[Math.min((s.fromIdx || 0) + s.passed.length, MQ.WORLDS.length - 1)];
     GM.setStartWorld(start.id);
     session = null;
-    if (!S().onboarded) { S().onboarded = true; GM.save(); }
+    if (!S().onboarded) { S().onboarded = true; GM.save(); GM.statsNewPlayer(true); GM.statsPing(); }
     app.innerHTML = '<div class="screen"><div class="end">' + mascot(130, 'happy', 'hat_grad') + '<h1>תוצאות מבחן המיקום</h1>' +
       (last ? '<p style="font-size:18px;line-height:1.6">עברת עד <b>' + last.name + '</b> כולל! 🎉<br>כל הנושאים שם נפתחו ברמה 1.<br>ממשיכים מהעולם: <b>' + start.name + '</b></p>' : '<p style="font-size:18px;line-height:1.6">מתחילים מ<b>' + start.name + '</b> — נבנה בסיס חזק! 💪<br>אפשר תמיד לעשות מבחן קפיצה לעולם הבא.</p>') +
       eventsHtml(ev) + '<button class="btn" data-a="home">למסלול שלי</button></div></div>';
@@ -1347,7 +1347,7 @@
     ob2() { const n = (document.getElementById('nameIn') || {}).value || ''; S().name = n.trim().slice(0, 20); GM.save(); renderOnboarding(2); },
     obGoal(v) { S().dailyGoal = +v; GM.save(); renderOnboarding(3); },
     obGrade(v) { GM.setStartWorld(v); sfx.tap(); renderOnboarding(4); },
-    obSkip() { S().onboarded = true; S().placementDone = true; GM.save(); render(); },
+    obSkip() { S().onboarded = true; S().placementDone = true; GM.save(); GM.statsNewPlayer(false); GM.statsPing(); render(); },
     startPlacement() { startPlacement(); },
     placeNext() { const s = session; s.worldIdx++; s.worldCorrect = 0; s.worldAsked = 0; s.queue = placementBlock(s.worldIdx); s.idx = 0; s.total = 5; s.solved = 0; nextQuestion(); },
     placeStop() { finishPlacement(); },
@@ -1443,8 +1443,9 @@
     if (keyHandler) keyHandler(e);
   });
   // keep streak/quests fresh when returning to the app
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !session && !L) render(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) GM.statsPing(); if (!document.hidden && !session && !L) render(); });
 
   window.MQUI = { render, act, get session() { return session; } };
   render();
+  GM.statsPing();
 })();

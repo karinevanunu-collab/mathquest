@@ -292,6 +292,36 @@
     return ev;
   }
 
+  /* ---------- anonymous stats (GoatCounter, only on the real website) ----------
+     no names, no answers, nothing personal: only "something happened" counters */
+  const pending = [];
+  const onSite = () => typeof location !== 'undefined' && /\.github\.io$/.test(location.hostname);
+  function track(path, title) { if (!onSite()) return; pending.push({ path: path, title: title, event: true }); flushStats(); }
+  function flushStats() {
+    const gc = G.goatcounter;
+    if (!gc || !gc.count) { if (!flushStats.t && (flushStats.n = (flushStats.n || 0) + 1) < 30) flushStats.t = setTimeout(() => { flushStats.t = 0; flushStats(); }, 1000); return; }
+    while (pending.length) { try { gc.count(pending.shift()); } catch (e) { /* ignore */ } }
+  }
+  const worldName = (id) => { const w = MQ.WORLDS.find((x) => x.id === id); return w ? w.name : id; };
+  // once a day: "played today", and whether the player came back after a day / week / month
+  function statsPing() {
+    if (!S.onboarded) return;
+    const t = today(); S.ev = S.ev || {};
+    if (S.ev.day === t) return;
+    S.ev.day = t;
+    track('play/today', 'שיחק היום');
+    const days = dayDiff(today(S.created), t);
+    [[1, 'd1', 'חזר אחרי יום או יותר'], [7, 'd7', 'חזר אחרי שבוע או יותר'], [30, 'd30', 'חזר אחרי חודש או יותר']].forEach(([n, k, h]) => {
+      if (days >= n && !S.ev[k]) { S.ev[k] = 1; track('return/' + k, h); }
+    });
+    save();
+  }
+  function statsNewPlayer(placement) {
+    track('new-player', 'שחקן חדש');
+    track('start-grade/' + (S.startWorld || 'w1'), 'התחיל מ' + worldName(S.startWorld || 'w1'));
+    if (placement) track('placement-test', 'עשה מבחן מיקום');
+  }
+
   /* lesson finished. returns rewards summary */
   function finishLesson(opts) {
     // opts: {skillId|null, kind:'lesson'|'review'|'practice'|'test', mistakes, xpEarned}
@@ -315,6 +345,9 @@
       }
     }
     if (opts.kind === 'review') S.stats.reviews++;
+    if (opts.kind === 'lesson' && opts.skillId) { const w = MQ.skillById[opts.skillId].world; track('lesson/' + w, 'סיים שיעור ב' + worldName(w)); }
+    else track('lesson/' + (opts.kind || 'other'), 'סיים ' + ({ review: 'חזרה על טעויות', practice: 'תרגול', test: 'מבחן קפיצה' }[opts.kind] || 'שיעור'));
+    if (levelUp === MAX_LVL) track('gold-skill', 'הגיע לזהב בנושא');
     ev.push.apply(ev, bumpQuest('lessons', 1));
     const newDay = touchStreak();
     ev.push.apply(ev, checkAch());
@@ -324,6 +357,7 @@
 
   function finishLightning(score) {
     S.stats.lightningRuns++;
+    track('lightning', 'שיחק סבב ברק');
     const record = score > S.stats.lightningBest;
     S.stats.lightningBest = Math.max(S.stats.lightningBest, score);
     const x = addXp(score * 3);
@@ -360,7 +394,7 @@
   }
 
   MQ.game = {
-    get S() { return S; }, save, today, dayDiff, playerLevel, lvlStart, sk, skillsOf, worldUnlocked, skillUnlocked, worldProgress, currentSkill, setStartWorld,
+    get S() { return S; }, save, today, dayDiff, playerLevel, lvlStart, sk, skillsOf, worldUnlocked, skillUnlocked, worldProgress, currentSkill, setStartWorld, statsPing, statsNewPlayer, track,
     refreshStreak, ensureQuests, questInfo, ACH, SHOP, buy, boostOn, multFor, addXp, todayXp, recordAnswer, finishLesson, finishLightning,
     applyPlacement, exportCode, importCode, reset, checkAch, MAX_LVL, LESSONS_PER_LVL, LESSON_LEN, GOAL_GEMS,
     RARITY, SKIN_INFO, skinInfo, CHESTS, openChest, redeemCode, codeHash
