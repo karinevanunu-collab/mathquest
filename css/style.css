@@ -571,3 +571,35 @@ body.theme-dark .cheer.t3 .cheer-bubble { background: var(--card); }
 .grade-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
 .grade-btn { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 12px 6px; font-size: 16px; border-color: var(--wc); }
 .grade-btn span { font-size: 22px; }
+/* ---------- Pi the teacher (after a mistake) ---------- */
+.pi-teach { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 12px; }
+.pt-pi { flex: none; margin-top: 6px; }
+.pt-pi.talking { animation: piTalkBob .5s ease-in-out infinite; }
+.pt-bubble { position: relative; flex: 1; min-width: 0; background: var(--card); border: 2.5px solid var(--line); border-radius: 20px; padding: 12px 14px; box-shadow: 0 4px 0 var(--line); color: var(--text); }
+.pt-bubble::before { content: ''; position: absolute; right: -11px; top: 26px; border: 9px solid transparent; border-left-color: var(--line); border-right: 0; }
+.pt-bubble::after { content: ''; position: absolute; right: -7px; top: 28px; border: 7px solid transparent; border-left-color: var(--card); border-right: 0; }
+.pt-hi { font-size: 18px; font-weight: 800; margin-bottom: 8px; color: var(--pri-d, var(--pri)); }
+.pt-box { border-radius: 14px; padding: 8px 12px; margin-top: 8px; font-size: 16px; line-height: 1.8; }
+.pt-diag { background: #fff7ed; border: 2px solid #fed7aa; color: #7c2d12; }
+.pt-ans { background: #ecfdf5; border: 2px solid #a7f3d0; color: #065f46; font-size: 17px; }
+.pt-steps { background: var(--bg2); }
+.pt-steps ol { margin: 4px 0 0; padding-right: 22px; }
+.pt-steps li { opacity: 0; animation: stepIn .4s ease forwards; animation-delay: calc(.25s + var(--i) * .6s); margin-bottom: 2px; }
+.pt-tip { background: #fefce8; border: 2px dashed #facc15; color: #713f12; opacity: 0; animation: stepIn .4s ease forwards; animation-delay: calc(.25s + var(--i) * .6s); }
+@keyframes stepIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+body.theme-dark .pt-diag { background: #431407; border-color: #9a3412; color: #fed7aa; }
+body.theme-dark .pt-ans { background: #052e16; border-color: #166534; color: #bbf7d0; }
+body.theme-dark .pt-tip { background: #422006; border-color: #a16207; color: #fef08a; }
+@media (prefers-reduced-motion: reduce) { .pt-steps li, .pt-tip { animation: none; opacity: 1; } .pt-pi.talking { animation: none; } }
+
+/* ---------- siblings of the creator ---------- */
+.sib-board { display: flex; align-items: center; gap: 12px; border: 3px solid transparent; background: linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(90deg, #ef4444, #f59e0b, #2563eb) border-box; position: relative; overflow: hidden; border-radius: 16px; padding: 10px 12px; margin: 4px 0 12px; }
+.sib-board::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.45) 50%, transparent 70%); transform: translateX(-100%); animation: sibShine 3s ease-in-out infinite; pointer-events: none; }
+@keyframes sibShine { 60%, 100% { transform: translateX(100%); } }
+.sib-title { font-size: 20px; font-weight: 800; }
+.sib-grad { background: linear-gradient(90deg, #dc2626, #d97706, #1d4ed8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sib-sub { font-size: 14px; color: var(--muted); margin-top: 2px; }
+#gparty.hero { background: radial-gradient(circle at 50% 40%, rgba(220,38,38,.92), rgba(30,58,138,.97) 70%); }
+#gparty.hero .gp-rays { background: repeating-conic-gradient(rgba(250,204,21,.8) 0 8deg, transparent 8deg 20deg); }
+#gparty.hero .gp-box { margin-bottom: 22px; }
+#gparty.hero .gp-sub { line-height: 1.7; margin-bottom: 18px; }

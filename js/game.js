@@ -174,11 +174,12 @@
   const RARITY = {
     common: { n: 'רגיל', c: '#64748b' }, rare: { n: 'נדיר', c: '#2563eb' },
     epic: { n: 'אפי', c: '#9333ea' }, legendary: { n: 'אגדי', c: '#ea580c' }, mythic: { n: 'מיתי', c: '#ca8a04' },
-    creator: { n: 'יוצר', c: 'linear-gradient(90deg,#16a34a,#0ea5e9,#a855f7)' }
+    creator: { n: 'יוצר', c: 'linear-gradient(90deg,#16a34a,#0ea5e9,#a855f7)' },
+    family: { n: 'משפחת היוצר', c: 'linear-gradient(90deg,#ef4444,#f59e0b,#2563eb)' }
   };
   /* secret skins: never in chests, never shown to anyone who doesn't own them.
      Only a hash of the code is kept here (FNV-1a of the code in capitals, no spaces). */
-  const SECRET_CODES = { d3293b78: 'skin_creator' };
+  const SECRET_CODES = { d3293b78: 'skin_creator', '624d551e': 'skin_hero' };
   function codeHash(str) {
     let h = 0x811c9dc5;
     for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
@@ -207,7 +208,8 @@
     { id: 'skin_rainbow', n: 'פאי קשת', d: 'צבעי הקשת מסתובבים 🌈', r: 'mythic', streak: 75 },
     { id: 'skin_gold', n: 'פאי זהב', d: 'זהב טהור עם ברק — הכי נדיר! ✨', r: 'mythic', streak: 100 },
     // secret: only with the creator's code (see SECRET_CODES)
-    { id: 'skin_creator', n: 'פאי היוצר', d: 'המתכנת שבנה את המשחק 💻', r: 'creator', secret: true }
+    { id: 'skin_creator', n: 'פאי היוצר', d: 'המתכנת שבנה את המשחק 💻', r: 'creator', secret: true },
+    { id: 'skin_hero', n: 'פאי גיבור-על', d: 'האחים של היוצר 🦸', r: 'family', secret: true }
   ];
   const skinInfo = (id) => SKIN_INFO.find((x) => x.id === id);
   // gems = chance of a gem prize; odds = chance of each rarity when a skin comes out

@@ -221,7 +221,8 @@
     skin_galaxy: { body: ['#7c3aed', '#312e81', '#0f172a'], dark: '#1e1b4b', fx: 'galaxy' },
     skin_rainbow: { body: ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7'], dark: '#6d28d9', fx: 'rainbow' },
     skin_gold: { body: ['#fef08a', '#facc15', '#ca8a04'], dark: '#a16207', fx: 'gold' },
-    skin_creator: { body: ['#16a34a', '#14532d', '#052e16'], dark: '#022c22', fx: 'coder', pi: '#4ade80' }
+    skin_creator: { body: ['#16a34a', '#14532d', '#052e16'], dark: '#022c22', fx: 'coder', pi: '#4ade80' },
+    skin_hero: { body: ['#ef4444', '#dc2626', '#1d4ed8'], dark: '#1e3a8a', fx: 'hero', pi: '#1d4ed8' }
   };
   let svgUid = 0;
   function mascot(size, mood, hat, skin) {
@@ -281,6 +282,17 @@
       // programmer glasses (see-through, so the eyes still show)
       if (hat !== 'hat_glasses' && mood !== 'cool') over += '<rect x="27" y="36" width="22" height="19" rx="6" fill="rgba(74,222,128,.18)" stroke="#e2e8f0" stroke-width="2.5"/>' +
         '<rect x="51" y="36" width="22" height="19" rx="6" fill="rgba(74,222,128,.18)" stroke="#e2e8f0" stroke-width="2.5"/><path d="M49 44 L51 44" stroke="#e2e8f0" stroke-width="2.5"/>';
+    }
+    if (sk.fx === 'hero') {
+      // waving cape behind the body
+      back += '<path fill="#b91c1c" d="M24 40 Q50 30 76 40 L94 98 Q72 92 50 98 Q28 92 6 98 Z"><animate attributeName="d" dur="1.6s" repeatCount="indefinite" values="M24 40 Q50 30 76 40 L94 98 Q72 92 50 98 Q28 92 6 98 Z;M24 40 Q50 30 76 40 L98 94 Q74 100 50 94 Q26 100 2 94 Z;M24 40 Q50 30 76 40 L94 98 Q72 92 50 98 Q28 92 6 98 Z"/></path>' +
+        '<text x="0" y="16" font-size="12">⚡<animate attributeName="opacity" values="0;1;0" dur="1.6s" repeatCount="indefinite"/></text>' +
+        '<text x="84" y="8" font-size="11">💥<animate attributeName="opacity" values="1;0;1" dur="1.9s" repeatCount="indefinite"/></text>';
+      // hero mask (the eyes are drawn on top of it)
+      front += '<rect x="22" y="35" width="56" height="21" rx="10" fill="#1e3a8a"/><path d="M22 42 L10 36 L13 44 L8 50 L22 48 Z" fill="#1e3a8a"/>';
+      // yellow shield with π on the chest
+      front += '<path d="M38 72 L62 72 L62 82 Q62 92 50 96 Q38 92 38 82 Z" fill="#facc15" stroke="#ca8a04" stroke-width="2"/>' +
+        '<text x="50" y="89" text-anchor="middle" font-size="14" font-weight="bold" fill="#1d4ed8" font-family="Times New Roman, serif">π</text>';
     }
     const ghost = sk.fx === 'ghost';
     const bigGrin = '<path d="M36 62 Q50 82 64 62 Z" fill="#1f2937" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/><path d="M40 63 L60 63 L58 67 L42 67 Z" fill="#fff"/><ellipse cx="50" cy="74" rx="6" ry="3" fill="#fb7185"/>';
@@ -776,8 +788,9 @@
     h += '<div class="card"><h3>💾 גיבוי והעברה לאייפון</h3><p class="mini" style="line-height:1.6">ההתקדמות נשמרת על המכשיר הזה. כדי להעביר אותה למכשיר אחר: מעתיקים את קוד הגיבוי, ובמכשיר החדש לוחצים "שחזור" ומדביקים.</p>' +
       '<div class="grid2"><button class="btn small ghost" data-a="export">📤 קוד גיבוי</button><button class="btn small ghost" data-a="import">📥 שחזור</button></div></div>';
     h += '<div style="text-align:center;margin:20px 0"><button class="btn small ghost" style="color:var(--bad)" data-a="reset">איפוס כל ההתקדמות</button></div>';
-    h += '<div class="card creator-code"><h3>🔑 קוד יוצר</h3>' +
-      '<div class="row"><input class="input grow" id="sc" maxlength="30" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="כתבו כאן את הקוד">' +
+    const sib = !s.owned.includes('skin_hero') ? '' : '<div class="sib-board"><div class="sib-pi">' + mascot(70, 'star', 'hat_none', 'skin_hero') + '</div><div class="grow"><div class="sib-title">🦸 <span class="sib-grad">אחים של היוצר</span></div><div class="sib-sub">חלק מהמשפחה שבנתה את מתמטיקוויסט 💙</div></div></div>';
+    h += '<div class="card creator-code"><h3>🔑 קוד סודי</h3>' + sib +
+      '<div class="row"><input class="input grow" id="sc" maxlength="30" dir="auto" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="כתבו כאן את הקוד">' +
       '<button class="btn small" data-a="secretOk">פתיחה</button></div>' +
       '<div class="mini" id="scMsg" style="min-height:18px;margin-top:6px;color:var(--bad);font-weight:700"></div></div>';
     return h;
@@ -1107,14 +1120,68 @@
       if (s.goalNow) h += '<div class="mini" style="margin-bottom:8px;color:var(--gold-d);font-weight:800;font-size:15px">🎯 הגעת ליעד היומי! +100💎 — חגיגה ענקית מחכה לך בסוף השיעור 🎉</div>';
       h += '<details style="margin-bottom:12px"><summary class="mini" style="cursor:pointer">הצגת הפתרון</summary><div class="sol"><ol>' + q.sol.map((x) => '<li>' + x + '</li>').join('') + '</ol></div></details>';
     } else {
-      h += '<h3>' + rng.pick(COMFORT) + '</h3><div class="corr">התשובה הנכונה: ' + MQ.answerHtml(q) + '</div>';
-      h += '<div class="sol"><b>איך פותרים:</b><ol>' + q.sol.map((x) => '<li>' + x + '</li>').join('') + '</ol></div>';
+      h += piTeachHtml(q, s);
       if (s.kind === 'lesson' || s.kind === 'review') h += '<div class="mini" style="margin-bottom:10px">🔁 תרגיל דומה יחזור בסוף השיעור — הזדמנות לתקן!</div>';
     }
     h += '<button class="btn ' + (ok ? 'ok' : 'bad') + '" data-a="cont">המשך</button>';
     h += '<div style="text-align:center;margin-top:10px"><button class="report-btn" data-a="report">🚩 נראה לי שיש פה טעות</button></div></div>';
     document.body.insertAdjacentHTML('beforeend', h);
     if (ok) celebrate(s.combo, document.querySelector('#fb .cheer-pi'));
+    else teachTalk();
+  }
+
+  /* ===================== Pi the teacher: a detailed explanation after a mistake ===================== */
+  const ORD = ['הראשונה', 'השנייה', 'השלישית', 'הרביעית', 'החמישית'];
+  // look at the player's answer and say what probably went wrong
+  function diagnose(q, s) {
+    const v = q.view, c = q.ans, MM = MQ.M;
+    if (v.type === 'choice') return typeof s.sel === 'number' ? 'בחרת ' + v.choices[s.sel] + ', אבל התשובה הנכונה היא ' + v.choices[v.correct] + '. בוא נראה למה 👇' : '';
+    if (v.type === 'num') {
+      const p = MQ.parse(s.input || ''); if (!p) return '';
+      const u = p.value, t = c.value, un = u.toNumber(), tn = t.toNumber();
+      const lead = 'ענית ' + MM(u.html()) + '. ';
+      const bigger = Math.abs(un) > Math.abs(tn);
+      if (!t.eq(0) && u.eq(t.neg())) return lead + 'המספר עצמו נכון — רק <b>הסימן הפוך</b> 🔄. בדוק שוב איפה צריך מינוס ואיפה פלוס.';
+      if (u.isInt() && t.isInt() && Math.abs(un - tn) === 1) return lead + 'פספסת <b>ב-1 בלבד</b>! 🤏 כנראה טעות קטנה בחישוב או בספירה — כדאי לבדוק כל צעד שוב.';
+      if (!t.eq(0)) for (const k of [10, 100, 1000]) if (u.eq(t.mul(k)) || u.eq(t.div(k))) return lead + 'הספרות נכונות, אבל המספר ' + (bigger ? 'גדול' : 'קטן') + ' <b>פי ' + k + '</b> 🔎 — בדוק את האפסים או את המקום של הנקודה העשרונית.';
+      if (!t.eq(0) && !u.eq(0) && !t.isInt() && u.eq(new MQ.Q(1).div(t))) return lead + '<b>הפכת את השבר</b> 🙃 — המונה (למעלה) והמכנה (למטה) התחלפו.';
+      if (!t.eq(0) && (u.eq(t.mul(2)) || u.eq(t.div(2)))) return lead + 'יצא לך בדיוק <b>' + (bigger ? 'פי 2' : 'חצי') + '</b> מהתשובה — אולי ' + (bigger ? 'שכחת לחלק ב-2?' : 'חילקת ב-2 פעם אחת יותר מדי?');
+      if (Math.abs(un - tn) <= Math.max(2, Math.abs(tn) * 0.1)) return lead + 'זה <b>קרוב מאוד</b>! 👌 הדרך כנראה נכונה — רק טעות קטנה בחישוב.';
+      return lead + 'התשובה שלך ' + (un > tn ? 'גדולה' : 'קטנה') + ' מדי. בוא נעבור על הפתרון ביחד ונמצא איפה הדרך התפצלה 🧭';
+    }
+    const vals = (s.fields || []).map((x) => { const p = MQ.parse(x || ''); return p ? p.value : null; });
+    if (c.unordered) {
+      const left = c.values.slice(); let good = 0;
+      vals.forEach((x) => { const k = x ? left.findIndex((t) => t.eq(x)) : -1; if (k >= 0) { good++; left.splice(k, 1); } });
+      return good ? 'צדקת ב-' + good + ' מתוך ' + c.values.length + ' — כמעט! 💪 בוא נמצא את מה שחסר 👇' : 'אף אחד מהמספרים לא יצא נכון — בוא נתחיל מההתחלה, צעד אחרי צעד 👇';
+    }
+    const parts = c.values.map((t, i) => {
+      const x = vals[i];
+      if (x && x.eq(t)) return '✅ התיבה ' + (ORD[i] || (i + 1)) + ' נכונה';
+      return '❌ התיבה ' + (ORD[i] || (i + 1)) + ' לא' + (x && !t.eq(0) && x.eq(t.neg()) ? ' (רק הסימן הפוך! 🔄)' : '');
+    });
+    return parts.join('<br>');
+  }
+  const TEACH_HI = ['לא נורא! בוא נבין את זה ביחד 🧠', 'טעויות הן הדרך הכי טובה ללמוד! בוא נראה 🔍', 'הנה, אני אסביר לך צעד אחרי צעד 🐥', 'אל דאגה, זה קורה גם לגאונים! תסתכל 👀'];
+  function piTeachHtml(q, s) {
+    const diag = diagnose(q, s);
+    const tips = (MQ.TIPS && MQ.TIPS[q.skill]) || [];
+    const tip = tips.length ? rng.pick(tips) : '';
+    return '<div class="pi-teach"><div class="pt-pi talking">' + mascot(64, 'happy') + '</div>' +
+      '<div class="pt-bubble"><div class="pt-hi">' + rng.pick(TEACH_HI) + '</div>' +
+      (diag ? '<div class="pt-box pt-diag"><b>🔍 מה קרה?</b><div>' + diag + '</div></div>' : '') +
+      '<div class="pt-box pt-ans"><b>✅ התשובה הנכונה:</b> ' + MQ.answerHtml(q) + '</div>' +
+      '<div class="pt-box pt-steps"><b>👣 צעד אחרי צעד:</b><ol>' + q.sol.map((x, i) => '<li style="--i:' + i + '">' + x + '</li>').join('') + '</ol></div>' +
+      (tip ? '<div class="pt-box pt-tip" style="--i:' + q.sol.length + '"><b>💡 כלל לזכור:</b> ' + tip + '</div>' : '') +
+      '</div></div>';
+  }
+  // Pi "talks" (Pi language chirps) while the steps appear one by one
+  function teachTalk() {
+    const pi = document.querySelector('#fb .pt-pi'); if (!pi) return;
+    const n = document.querySelectorAll('#fb .pt-steps li').length + (document.querySelector('#fb .pt-tip') ? 1 : 0);
+    const talk = S().voice !== false;
+    for (let i = 0; i < n; i++) setTimeout(() => { if (talk && document.getElementById('fb')) { piBlip('a', false, false); setTimeout(() => piBlip('o', i === n - 1, false), 90); } }, 250 + i * 600);
+    setTimeout(() => pi.classList.remove('talking'), 250 + n * 600);
   }
 
   function cont() {
@@ -1314,21 +1381,26 @@
   }
 
   /* secret creator skin unlocked */
-  function creatorParty() {
+  const SECRET_PARTY = {
+    skin_creator: { cls: 'creator', icon: '💻', title: 'פאי היוצר נפתח!', sub: ' הסקין הכי סודי במשחק — רק ליוצר שבנה אותו.', btn: 'אני היוצר! 😎', rush: ['0', '1', '💻', '</>', '✨'] },
+    skin_hero: { cls: 'hero', icon: '🦸', title: 'פאי גיבור-על נפתח!', sub: ' הסקין הסודי של האחים של היוצר.', btn: 'אני גיבור-על! 🦸', rush: ['🦸', '⚡', '💥', 'π', '⭐'] }
+  };
+  function creatorParty(skin) {
+    const P = SECRET_PARTY[skin] || SECRET_PARTY.skin_creator, sid = SECRET_PARTY[skin] ? skin : 'skin_creator';
     const old = document.getElementById('gparty'); if (old) old.remove();
     const prevKey = keyHandler;
-    const el = document.createElement('div'); el.id = 'gparty'; el.className = 'creator';
+    const el = document.createElement('div'); el.id = 'gparty'; el.className = P.cls;
     el.innerHTML = '<div class="gp-rays"></div><div class="gp-box">' +
-      '<div class="gp-trophy">💻</div>' +
-      '<div class="gp-pi">' + mascot(140, 'star', 'hat_none', 'skin_creator') + '</div>' +
-      '<h1 class="gp-title">פאי היוצר נפתח!</h1>' +
-      '<div class="gp-sub">' + rarityTag('creator') + ' הסקין הכי סודי במשחק — רק ליוצר שבנה אותו.<br>הוא כבר עליך, ומחכה ב🎒 תיק הגב.</div>' +
-      '<button class="btn gold" data-a="goalClose">אני היוצר! 😎</button></div>';
+      '<div class="gp-trophy">' + P.icon + '</div>' +
+      '<div class="gp-pi">' + mascot(140, 'star', 'hat_none', sid) + '</div>' +
+      '<h1 class="gp-title">' + P.title + '</h1>' +
+      '<div class="gp-sub">' + rarityTag(GM.skinInfo(sid).r) + P.sub + '<br>הוא כבר עליך, ומחכה ב🎒 תיק הגב.</div>' +
+      '<button class="btn gold" data-a="goalClose">' + P.btn + '</button></div>';
     document.body.appendChild(el);
     goalFanfare();
     confetti(160);
     fireworks(6); setTimeout(() => fireworks(6), 1500);
-    themeRush(30, 'down', ['0', '1', '💻', '</>', '✨']);
+    themeRush(30, 'down', P.rush);
     keyHandler = (e) => { if (e.key === 'Enter' || e.key === 'Escape') act.goalClose(); };
     act.goalClose = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); keyHandler = prevKey; render(); };
   }
@@ -1338,7 +1410,7 @@
     secretOk() {
       const i = document.getElementById('sc'); if (!i) return;
       const r = GM.redeemCode(i.value);
-      if (r.ok) { closeSheet(); render(); creatorParty(); return; }
+      if (r.ok) { closeSheet(); render(); creatorParty(r.skin); return; }
       const m = document.getElementById('scMsg'); if (m) m.textContent = r.msg;
       sfx.bad(); i.select();
     },
