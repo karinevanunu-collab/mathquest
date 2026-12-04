@@ -1003,6 +1003,36 @@
   }
   function hushPi() { finishTalk(); setTalking(false); }
 
+  /* ---------- 💡 hints: step by step, each one costs gems ---------- */
+  const HINT_PRICE = 175;
+  // first the "rule to remember", then the solution steps — but never the last step (that one gives the answer away)
+  function hintList(q) {
+    if (!q._hints) {
+      const tips = (MQ.TIPS && MQ.TIPS[q.skill]) || [];
+      const steps = (q.sol || []).slice(0, Math.max(0, (q.sol || []).length - 1));
+      q._hints = (tips.length ? ['<b>כלל לזכור:</b> ' + tips[0]] : []).concat(steps.map((x, i) => '<b>צעד ' + (i + 1) + ':</b> ' + x));
+      q._shown = 0;
+    }
+    return q._hints;
+  }
+  function hintBoxHtml(q) {
+    const list = hintList(q); if (!q._shown) return '';
+    return '<div class="hint-box"><div class="hint-head">💡 הרמזים של פאי</div><ol>' + list.slice(0, q._shown).map((x, i) => '<li class="' + (i === q._shown - 1 ? 'new' : '') + '">' + x + '</li>').join('') + '</ol>' +
+      (q._shown >= list.length ? '<div class="mini hint-end">זה כל הרמזים — את הצעד האחרון תעשה לבד! 💪</div>' : '') + '</div>';
+  }
+  function useHint() {
+    const s = session; if (!s || !s.cur || s.locked) return;
+    const q = s.cur, list = hintList(q);
+    const say = (m) => { const f = document.querySelector('.lesson-foot'); if (!f) return; const old = f.querySelector('.toast-msg'); if (old) old.remove(); f.insertAdjacentHTML('afterbegin', '<div class="toast-msg">' + m + '</div>'); };
+    if (q._shown >= list.length) return say('אין עוד רמזים לתרגיל הזה — אתה כבר יכול! 💪');
+    if (S().gems < HINT_PRICE) return say('צריך ' + HINT_PRICE + ' 💎 לרמז. יש לך ' + S().gems + ' 💎 — תרוויח עוד בשיעורים!');
+    S().gems -= HINT_PRICE; GM.save(); q._shown++;
+    const a = document.getElementById('hintArea'); if (a) a.innerHTML = hintBoxHtml(q);
+    const g = document.querySelector('.chip.gem'); if (g) g.textContent = '💎 ' + S().gems;
+    const box = document.querySelector('.hint-box'); if (box) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    piBlip('!', true, false);
+  }
+
   function renderLesson() {
     const s = session; const q = s.cur;
     const skill = MQ.skillById[q.skill];
@@ -1015,8 +1045,12 @@
       '<div class="combo ' + (s.combo >= 3 ? '' : '') + '" id="comboEl">' + (s.combo >= 2 ? '🔥 ' + s.combo + (mult > 1 ? '<span class="mult">x' + mult + ' XP</span>' : '') : '') + '</div></div>';
     h += '<div class="qbox"><div class="qtag ' + (q.isRetry ? 'retry' : '') + '">' + (q.isRetry ? '🔁 תרגיל חוזר · ' : '') + tag + '</div>';
     h += piQuestionHtml(q);
+    h += '<div id="hintArea">' + hintBoxHtml(q) + '</div>';
     h += answerArea();
-    h += '</div><div class="lesson-foot">' + (s.msg ? '<div class="toast-msg">' + s.msg + '</div>' : '') + '<button class="btn ok" id="checkBtn" data-a="check" ' + (hasInput() ? '' : 'disabled') + '>בדיקה</button></div></div>';
+    const canHint = s.kind !== 'placement' && s.kind !== 'jump';
+    h += '</div><div class="lesson-foot">' + (s.msg ? '<div class="toast-msg">' + s.msg + '</div>' : '') +
+      '<div class="foot-row">' + (canHint ? '<button class="btn hint-btn" id="hintBtn" data-a="hint">💡 רמז <small>' + HINT_PRICE + ' 💎</small></button>' : '') +
+      '<button class="btn ok grow" id="checkBtn" data-a="check" ' + (hasInput() ? '' : 'disabled') + '>בדיקה</button></div></div></div>';
     app.innerHTML = h;
     keyHandler = lessonKeys;
     fitMath();
@@ -1483,6 +1517,7 @@
     key(v) { typeKey(v); },
     slot(v) { session.focus = +v; refreshAnswer(); },
     check() { doCheck(); },
+    hint() { useHint(); },
     cont() { cont(); },
     quit() {
       const s = session;
