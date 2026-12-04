@@ -216,7 +216,32 @@ button { font-family: inherit; }
 /* bottom nav */
 .nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 560px; z-index: 30; background: var(--bg); border-top: 2px solid var(--line); display: flex; justify-content: space-around; padding: 6px 4px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
 .nav button { background: none; border: 2px solid transparent; border-radius: 14px; font-size: 25px; padding: 5px 2px; flex: 1; min-width: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; color: var(--muted); }
-.nav button span { font-size: 11px; font-weight: 700; margin-top: 2px; }
+.nav button span { font-size: 11px; font-weight: 700; margin-top: 2px; white-space: nowrap; }
+@media (max-width: 400px) { .nav button { font-size: 22px; } .nav button span { font-size: 10px; letter-spacing: -.2px; } }
+/* ⚔️ friends battle (online) */
+.duo-lobby { display: flex; align-items: center; justify-content: center; }
+.duo-card { text-align: center; }
+.duo-lobby .duo-card { background: var(--card); border-radius: 22px; padding: 22px 18px; width: 100%; max-width: 420px; box-shadow: 0 8px 24px var(--shade, rgba(0,0,0,.12)); }
+.duo-emo { font-size: 70px; line-height: 1.1; }
+.duo-or { margin: 10px 0; color: var(--muted); font-weight: 700; }
+.duo-join { display: flex; gap: 8px; }
+.duo-join .input { flex: 1; min-width: 0; text-align: center; font-size: 20px; letter-spacing: 4px; }
+.duo-join .input::placeholder { letter-spacing: 0; font-size: 15px; }
+.duo-join .btn { width: auto; }
+.duo-code { font-size: 56px; font-weight: 800; letter-spacing: 10px; color: var(--pri); background: var(--pri-l); border-radius: 18px; padding: 6px 10px; margin: 8px auto 12px; display: inline-block; }
+.duo-wait { margin: 14px 0; font-weight: 700; color: var(--muted); }
+.dots::after { content: ''; animation: dots 1.4s steps(4) infinite; }
+@keyframes dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+.duo-worlds { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 12px 0 16px; }
+.duo-panel { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 8px 12px; border-radius: 14px; background: linear-gradient(135deg, #1e3a8a, #6d28d9); color: #fff; font-weight: 700; font-size: 14px; }
+.dp-who { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 32%; }
+.dp-dots { flex: 1; display: flex; gap: 3px; justify-content: center; }
+.dp-dots i { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,.25); }
+.dp-dots i.ok { background: #4ade80; } .dp-dots i.no { background: #f87171; }
+.dp-n { white-space: nowrap; }
+.duo-score { display: flex; gap: 10px; justify-content: center; margin: 14px 0; }
+.duo-score > div { flex: 1; max-width: 170px; border: 3px solid var(--line); border-radius: 16px; padding: 10px; display: flex; flex-direction: column; gap: 2px; }
+.duo-score span { font-size: 22px; font-weight: 800; }
 .nav button.on { background: var(--pri-l); border-color: var(--pri); color: var(--pri); }
 .nav .dot { position: absolute; width: 10px; height: 10px; background: var(--bad); border-radius: 50%; margin-right: 26px; }
 
