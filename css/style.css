@@ -218,6 +218,63 @@ button { font-family: inherit; }
 .nav button { background: none; border: 2px solid transparent; border-radius: 14px; font-size: 25px; padding: 5px 2px; flex: 1; min-width: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; color: var(--muted); }
 .nav button span { font-size: 11px; font-weight: 700; margin-top: 2px; white-space: nowrap; }
 @media (max-width: 400px) { .nav button { font-size: 22px; } .nav button span { font-size: 10px; letter-spacing: -.2px; } }
+/* 🥚 pet */
+.pet-card { cursor: pointer; gap: 12px; }
+.pet-big { font-size: 46px; line-height: 1; display: inline-block; }
+.pet-huge { font-size: 96px; line-height: 1.1; display: inline-block; }
+.egg-wobble { animation: eggWob 2.4s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes eggWob { 0%, 70%, 100% { transform: rotate(0); } 76% { transform: rotate(-12deg); } 82% { transform: rotate(10deg); } 88% { transform: rotate(-6deg); } 94% { transform: rotate(4deg); } }
+.pet-bounce { animation: petHop 1.6s ease-in-out infinite; }
+@keyframes petHop { 0%, 100% { transform: translateY(0) scale(1, 1); } 40% { transform: translateY(-8px) scale(.96, 1.04); } 55% { transform: translateY(0) scale(1.06, .94); } }
+.hatch-pop { animation: pop .7s ease-out both; }
+.pet-path { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 26px; margin-top: 6px; flex-wrap: wrap; }
+.pet-path span { opacity: .45; } .pet-path span.got { opacity: 1; } .pet-path i { font-size: 14px; color: var(--muted); font-style: normal; }
+/* 🧠 puzzle */
+.puzzle .pz-head { font-size: 22px; font-weight: 800; text-align: center; margin-bottom: 10px; }
+.puzzle .pz-q { font-size: 19px; line-height: 1.6; background: var(--pri-l); border-radius: 16px; padding: 12px 14px; margin-bottom: 12px; }
+.puzzle .input { text-align: center; font-size: 22px; }
+.puzzle .btn.ghost { margin-top: 10px; }
+/* 📊 weekly report (shares the printable #cert overlay) */
+.cert-page.report { color: var(--text, #1e293b); background: #fff; padding: 18px; }
+.rep-head { font-size: 22px; font-weight: 800; text-align: center; color: #4c1d95; }
+.rep-head small { display: block; font-size: 13px; color: #6b7280; font-weight: 600; margin-top: 2px; }
+.rep-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0; }
+.rep-stats > div { background: #f5f3ff; border-radius: 12px; padding: 8px 4px; text-align: center; display: flex; flex-direction: column; }
+.rep-stats b { font-size: 22px; color: #6d28d9; } .rep-stats small { font-size: 11px; color: #6b7280; }
+.rep-chart { display: flex; align-items: flex-end; gap: 6px; height: 130px; padding: 6px; border-bottom: 2px solid #e5e7eb; }
+.rep-chart .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; font-size: 11px; color: #374151; }
+.rep-chart .col i { width: 70%; background: linear-gradient(180deg, #a78bfa, #7c3aed); border-radius: 6px 6px 2px 2px; }
+.rep-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.rep-box { border-radius: 14px; padding: 8px 12px; } .rep-box h4 { margin: 2px 0 6px; }
+.rep-box.good { background: #f0fdf4; border: 2px solid #86efac; } .rep-box.weak { background: #fff7ed; border: 2px solid #fdba74; }
+.rep-box ul { margin: 0; padding-inline-start: 16px; line-height: 1.7; font-size: 14px; } .rep-box li span { color: #6b7280; font-size: 12px; }
+.rep-more { margin-top: 12px; text-align: center; font-size: 14px; color: #374151; }
+@media (max-width: 420px) { .rep-cols { grid-template-columns: 1fr; } }
+/* 💃 victory dances */
+.dance-stage { position: relative; display: inline-block; padding: 10px 20px 0; }
+.dance-pi { display: inline-block; transform-origin: 50% 90%; }
+.d-wiggle .dance-pi { animation: dWiggle .5s ease-in-out infinite alternate; }
+@keyframes dWiggle { from { transform: rotate(-10deg); } to { transform: rotate(10deg) translateY(-6px); } }
+.d-spin .dance-pi { animation: dSpin 1.2s cubic-bezier(.5,0,.5,1) infinite; }
+@keyframes dSpin { 0% { transform: rotate(0) scale(1); } 50% { transform: rotate(180deg) scale(1.1); } 100% { transform: rotate(360deg) scale(1); } }
+.d-jump .dance-pi { animation: dJump 1.3s ease-in-out infinite; }
+@keyframes dJump { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(6px) scale(1.1, .9); } 55% { transform: translateY(-50px) rotate(-360deg); } 80% { transform: translateY(0) scale(.95, 1.05); } }
+.d-moon .dance-pi { animation: dMoon 2.4s linear infinite; }
+@keyframes dMoon { 0% { transform: translateX(60px) skewX(-8deg); } 45% { transform: translateX(-60px) skewX(-8deg); } 50% { transform: translateX(-60px) scaleX(-1); } 95% { transform: translateX(60px) scaleX(-1) skewX(-8deg); } 100% { transform: translateX(60px); } }
+.d-robot .dance-pi { animation: dRobot 1.6s steps(1) infinite; }
+@keyframes dRobot { 0% { transform: rotate(0); } 20% { transform: rotate(-15deg) translateY(-4px); } 40% { transform: rotate(15deg); } 60% { transform: translateX(-12px); } 80% { transform: translateX(12px) rotate(-8deg); } }
+.d-floss .dance-pi { animation: dFloss .4s ease-in-out infinite alternate; }
+@keyframes dFloss { from { transform: translateX(-16px) rotate(8deg); } to { transform: translateX(16px) rotate(-8deg); } }
+.d-disco .dance-pi { animation: dWiggle .35s ease-in-out infinite alternate, discoHue 1.5s linear infinite; }
+@keyframes discoHue { to { filter: hue-rotate(360deg); } }
+.disco-ball { position: absolute; top: -26px; left: 50%; transform: translateX(-50%); font-size: 34px; animation: spinSlow 3s linear infinite; z-index: 1; }
+.disco-lights { position: absolute; inset: -10px; border-radius: 50%; background: conic-gradient(from 0deg, rgba(244,63,94,.35), rgba(250,204,21,.35), rgba(34,197,94,.35), rgba(59,130,246,.35), rgba(168,85,247,.35), rgba(244,63,94,.35)); filter: blur(14px); animation: spinSlow 2s linear infinite; z-index: -1; }
+@media (prefers-reduced-motion: reduce) { .dance-pi, .disco-ball, .disco-lights, .pet-bounce, .egg-wobble { animation: none !important; } }
+/* ⚔️ duo modes */
+.duo-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 12px; }
+.duo-mode { border: 3px solid var(--line); background: var(--card); border-radius: 16px; padding: 10px 6px; cursor: pointer; font: inherit; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.duo-mode span { font-size: 34px; } .duo-mode small { font-size: 12px; color: var(--muted); }
+.duo-mode.on { border-color: var(--pri); background: var(--pri-l); }
 /* 📲 add to home screen */
 .install-card { gap: 10px; border: 2px solid var(--pri); }
 .ic-icon { width: 48px; height: 48px; border-radius: 12px; flex: 0 0 auto; }

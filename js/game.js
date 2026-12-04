@@ -171,7 +171,13 @@
     { id: 'theme_winter', e: '❄️', n: 'חורף', d: 'שלג יורד, איש שלג ופינגווין מחליק ⛄', price: 150, kind: 'theme' },
     { id: 'theme_spring', e: '🌸', n: 'אביב', d: 'פריחה, פרפרים, דבורים וקשת בענן 🌈', price: 150, kind: 'theme' },
     { id: 'theme_summer', e: '☀️', n: 'קיץ', d: 'שמש, ים, גלים, שחפים וגלידה 🍦', price: 150, kind: 'theme' },
-    { id: 'theme_autumn', e: '🍂', n: 'סתיו', d: 'עלים כתומים נושרים, דלעות וסנאי קופץ 🐿️', price: 150, kind: 'theme' }
+    { id: 'theme_autumn', e: '🍂', n: 'סתיו', d: 'עלים כתומים נושרים, דלעות וסנאי קופץ 🐿️', price: 150, kind: 'theme' },
+    { id: 'dance_spin', e: '🌀', n: 'סיבוב סופה', d: 'פאי מסתובב כמו סביבון', price: 120, kind: 'dance' },
+    { id: 'dance_jump', e: '🦘', n: 'קפיצות שמחה', d: 'קפיצות גבוהות עם סלטה', price: 120, kind: 'dance' },
+    { id: 'dance_moon', e: '🕺', n: 'מונווק', d: 'החלקה אחורה מגניבה', price: 180, kind: 'dance' },
+    { id: 'dance_robot', e: '🤖', n: 'ריקוד רובוט', d: 'תנועות קטועות של רובוט', price: 180, kind: 'dance' },
+    { id: 'dance_disco', e: '🌟', n: 'דיסקו', d: 'כדור דיסקו ואורות צבעוניים', price: 250, kind: 'dance' },
+    { id: 'dance_floss', e: '💃', n: 'פלוס', d: 'הריקוד הכי מפורסם', price: 250, kind: 'dance' }
   ];
 
   /* ---------- skins: from chests, or earned with a streak ---------- */
@@ -263,6 +269,76 @@
     const g = first ? BOSS_PRIZE : BOSS_AGAIN; S.gems += g; save();
     return { first, gems: g };
   }
+
+  /* 🥚 Pi's pet: an egg that hatches after a 7-day streak, then grows from correct answers */
+  const PET_HATCH = 7;
+  const PET_STAGES = [
+    { e: '🥚', n: 'ביצה', need: 0 }, { e: '🐣', n: 'גוזל בוקע', need: 0 }, { e: '🐥', n: 'אפרוח', need: 60 },
+    { e: '🦎', n: 'לטאון', need: 180 }, { e: '🐲', n: 'דרקונון', need: 400 }, { e: '🐉', n: 'דרקון אגדי', need: 800 }
+  ];
+  function pet() {
+    S.pet = S.pet || { food: 0, hatched: 0 };
+    const p = S.pet;
+    if (!p.hatched && Math.max(S.streak || 0, S.bestStreak || 0) >= PET_HATCH) { p.hatched = Date.now(); p.justHatched = true; save(); }
+    let st = 0;
+    if (p.hatched) { st = 1; for (let i = 2; i < PET_STAGES.length; i++) if (p.food >= PET_STAGES[i].need) st = i; }
+    const next = PET_STAGES[st + 1];
+    return { p, stage: st, info: PET_STAGES[st], next, daysLeft: Math.max(0, PET_HATCH - Math.max(S.streak || 0, S.bestStreak || 0)) };
+  }
+  function feedPet(n) {
+    const before = pet(); if (!before.p.hatched) return [];
+    before.p.food += n;
+    const after = pet();
+    return after.stage > before.stage ? [{ type: 'pet', stage: after.stage }] : [];
+  }
+
+  /* 🧠 puzzle of the day */
+  const PUZZLES = [
+    ['אני מספר דו־ספרתי. סכום הספרות שלי הוא 10, וספרת העשרות גדולה ב־4 מספרת האחדות. מי אני?', 73, 'אם האחדות הן x, העשרות הן x+4. ביחד: 2x+4 = 10, אז x = 3 → 73.'],
+    ['בחווה יש תרנגולות ופרות. סופרים 10 ראשים ו־28 רגליים. כמה פרות יש?', 4, 'אם כולן היו תרנגולות היו 20 רגליים. יש עוד 8, וכל פרה מוסיפה 2 רגליים → 4 פרות.'],
+    ['מה המספר הבא בסדרה: 2, 6, 12, 20, 30, ?', 42, 'ההפרשים הם 4, 6, 8, 10 — הבא הוא 12, אז 30 + 12 = 42.'],
+    ['מה המספר הבא בסדרה: 1, 1, 2, 3, 5, 8, 13, ?', 21, 'כל מספר הוא סכום שני הקודמים: 8 + 13 = 21 (סדרת פיבונאצ׳י!).'],
+    ['6 חברים נפגשים, וכל אחד לוחץ יד לכל אחד אחר פעם אחת. כמה לחיצות ידיים יש?', 15, '5 + 4 + 3 + 2 + 1 = 15.'],
+    ['חשבתי על מספר, כפלתי אותו ב־3, הוספתי 7 וקיבלתי 34. על איזה מספר חשבתי?', 9, 'הולכים אחורה: 34 − 7 = 27, ואז 27 ÷ 3 = 9.'],
+    ['אחותי גדולה ממני ב־4 שנים. בעוד 3 שנים סכום הגילים שלנו יהיה 30. בן כמה אני היום?', 10, 'בעוד 3 שנים כל אחד גדל ב־3, אז היום הסכום הוא 24. x + (x+4) = 24 → x = 10.'],
+    ['כמה ריבועים (מכל הגדלים) יש בלוח של 3 על 3 משבצות?', 14, '9 קטנים + 4 של 2×2 + 1 גדול = 14.'],
+    ['שעון מצלצל פעם אחת ב־1:00, פעמיים ב־2:00, וכן הלאה עד 12 פעמים ב־12:00. כמה צלצולים יש ב־12 שעות?', 78, '1 + 2 + ... + 12 = 78.'],
+    ['מה המספר הקטן ביותר שמתחלק גם ב־4, גם ב־6 וגם ב־9?', 36, 'מחפשים כפולה משותפת: 36 = 4×9 = 6×6.'],
+    ['סכום של שלושה מספרים עוקבים הוא 48. מה הגדול מביניהם?', 17, 'האמצעי הוא 48 ÷ 3 = 16, אז המספרים הם 15, 16, 17.'],
+    ['חילזון מטפס על קיר בגובה 10 מטר. כל יום הוא עולה 3 מטר, וכל לילה מחליק 2 מטר. באיזה יום הוא יגיע למעלה?', 8, 'אחרי 7 ימים ולילות הוא בגובה 7 מטר. ביום ה־8 הוא עולה 3 ומגיע ל־10!'],
+    ['בכיתה 30 תלמידים. 18 אוהבים כדורגל, 15 אוהבים כדורסל, ו־5 לא אוהבים אף אחד מהם. כמה אוהבים את שניהם?', 8, '25 אוהבים לפחות אחד. 18 + 15 = 33, אז 33 − 25 = 8 נספרו פעמיים.'],
+    ['כמה מספרים מ־1 עד 100 מתחלקים ב־3 או ב־5?', 47, '33 מתחלקים ב־3, 20 ב־5, ו־6 בשניהם (ב־15): 33 + 20 − 6 = 47.'],
+    ['דני קנה 3 עטים ו־2 מחברות ב־21 ש״ח. מחברת עולה פי 2 מעט. כמה עולה עט?', 3, 'כל מחברת = 2 עטים, אז זה כמו 7 עטים ב־21 ש״ח → עט = 3.'],
+    ['בכמה אפסים מסתיים המספר 1 × 2 × 3 × ... × 20?', 4, 'כל אפס בא מ־5 × 2. יש ארבעה כפולות של 5: 5, 10, 15, 20 → 4 אפסים.'],
+    ['מה הספרה האחרונה של 2 בחזקת 10?', 4, '2¹⁰ = 1024, אז הספרה האחרונה היא 4.'],
+    ['רכבת באורך 100 מטר נוסעת 10 מטר בשנייה. כמה שניות לוקח לה לעבור לגמרי מנהרה באורך 200 מטר?', 30, 'הקטר צריך לעבור 200 + 100 = 300 מטר עד שהקרון האחרון יוצא. 300 ÷ 10 = 30.'],
+    ['3 חתולים תופסים 3 עכברים ב־3 דקות. כמה חתולים צריך כדי לתפוס 100 עכברים ב־100 דקות?', 3, 'ביחד 3 החתולים תופסים עכבר אחד בכל דקה. אז ב־100 דקות הם תופסים 100 עכברים — אותם 3 חתולים!'],
+    ['בשקית 5 כדורים אדומים ו־5 כחולים. בלי להסתכל — כמה כדורים צריך להוציא כדי להיות בטוחים שיש 2 באותו צבע?', 3, 'עם 2 כדורים יכול לצאת אחד מכל צבע. השלישי חייב להתאים לאחד מהם!'],
+    ['מה סכום כל המספרים מ־1 עד 50?', 1275, 'מחברים בזוגות: 1+50, 2+49 ... יש 25 זוגות של 51 → 1275.'],
+    ['מה המספר הבא: 1, 4, 9, 16, 25, ?', 36, 'אלה מספרים ריבועיים: 1², 2², 3²... הבא הוא 6² = 36.'],
+    ['חצי מחצי של מספר הוא 12. מה המספר?', 48, 'רבע מהמספר הוא 12, אז המספר הוא 12 × 4 = 48.'],
+    ['לאבא יש 4 בנות, ולכל בת יש אח אחד. כמה ילדים יש לאבא?', 5, 'כל הבנות חולקות את אותו אח: 4 בנות + 1 בן = 5.'],
+    ['כמה ספרות צריך כדי למספר את העמודים של ספר מעמוד 1 עד עמוד 50?', 91, 'עמודים 1–9: 9 ספרות. עמודים 10–50: 41 עמודים × 2 = 82. סה״כ 91.'],
+    ['למלבן יש היקף של 20 ס״מ ואורך של 6 ס״מ. מה השטח שלו?', 24, 'אורך + רוחב = 10, אז הרוחב 4. שטח = 6 × 4 = 24.'],
+    ['כמה דקות יש ב־3 שעות ורבע?', 195, '3 × 60 = 180, ועוד רבע שעה = 15 → 195.'],
+    ['מספר דו־ספרתי עם סכום ספרות 7. כשהופכים את סדר הספרות הוא גדל ב־27. מה המספר?', 25, 'הפיכה משנה פי 9 מהפרש הספרות: 27 ÷ 9 = 3. ספרות שסכומן 7 והפרשן 3: 2 ו־5 → 25.'],
+    ['מה המספר הבא: 3, 6, 12, 24, ?', 48, 'כל פעם כופלים ב־2: 24 × 2 = 48.'],
+    ['יש לי 12 מטבעות של 5 ו־10 שקלים, ובסך הכול 85 שקלים. כמה מטבעות של 10 יש לי?', 5, 'אם כולם היו של 5 היו 60 ש״ח. חסרים 25, וכל מטבע של 10 מוסיף 5 → 5 מטבעות.']
+  ];
+  function puzzleToday() {
+    const t = today(); const n = Math.round(new Date(t + 'T12:00:00').getTime() / 86400000);
+    const [q, a, why] = PUZZLES[((n % PUZZLES.length) + PUZZLES.length) % PUZZLES.length];
+    S.puzzle = S.puzzle && S.puzzle.day === t ? S.puzzle : { day: t, tries: 0, solved: false };
+    return { q, a, why, st: S.puzzle };
+  }
+  function answerPuzzle(v) {
+    const P = puzzleToday(); if (P.st.solved) return { done: true };
+    P.st.tries++;
+    const ok = Number(String(v).replace(/[^\d.-]/g, '')) === P.a && String(v).trim() !== '';
+    let gems = 0;
+    if (ok) { P.st.solved = true; gems = P.st.tries === 1 ? 80 : P.st.tries <= 3 ? 50 : 30; S.gems += gems; S.stats.puzzles = (S.stats.puzzles || 0) + 1; }
+    save(); return { ok, gems, tries: P.st.tries };
+  }
   const skinInfo = (id) => SKIN_INFO.find((x) => x.id === id);
   // gems = chance of a gem prize; odds = chance of each rarity when a skin comes out
   const CHESTS = [
@@ -308,7 +384,7 @@
     if (!it || S.gems < it.price) return 'אין מספיק יהלומים';
     if (id === 'freeze') { if (S.freezes >= 2) return 'כבר יש לך 2 הקפאות'; S.freezes++; }
     else if (id === 'boost') { S.boostUntil = Math.max(Date.now(), S.boostUntil) + 15 * 60000; }
-    else { if (S.owned.includes(id)) return 'כבר שלך'; S.owned.push(id); if (it.kind === 'hat') S.hat = id; else if (it.kind === 'skin') S.skin = id; else S.theme = id; }
+    else { if (S.owned.includes(id)) return 'כבר שלך'; S.owned.push(id); if (it.kind === 'hat') S.hat = id; else if (it.kind === 'skin') S.skin = id; else if (it.kind === 'dance') S.dance = id; else S.theme = id; }
     S.gems -= it.price; save(); return null;
   }
   const boostOn = () => S.boostUntil > Date.now();
@@ -340,8 +416,12 @@
       ev = ev.concat(bumpQuest('correct', 1), bumpQuest('combo', combo, true));
       // in review mode, a correct answer clears one old mistake of that skill
       const i = S.mistakes.indexOf(skillId); if (i >= 0 && isReview) S.mistakes.splice(i, 1);
-    } else if (!isReview) {
-      S.mistakes.push(skillId); if (S.mistakes.length > 40) S.mistakes.shift();
+      ev = ev.concat(feedPet(1));
+      // per-day answers for the weekly report
+      const d = today(); S.week = S.week || {}; const w = S.week[d] = S.week[d] || { c: 0, a: 0 }; w.c++; w.a++;
+    } else {
+      const d = today(); S.week = S.week || {}; const w = S.week[d] = S.week[d] || { c: 0, a: 0 }; w.a++;
+      if (!isReview) { S.mistakes.push(skillId); if (S.mistakes.length > 40) S.mistakes.shift(); }
     }
     return ev;
   }
@@ -452,6 +532,7 @@
     refreshStreak, ensureQuests, questInfo, ACH, SHOP, buy, boostOn, multFor, addXp, todayXp, recordAnswer, finishLesson, finishLightning,
     applyPlacement, exportCode, importCode, reset, checkAch, MAX_LVL, LESSONS_PER_LVL, LESSON_LEN, GOAL_GEMS,
     RARITY, SKIN_INFO, skinInfo, CHESTS, openChest, redeemCode, codeHash,
-    seasonEvent, buyEventSkin, WHEEL, wheelReady, spinWheel, BOSSES, BOSS_HITS, BOSS_HEARTS, BOSS_PRIZE, BOSS_AGAIN, bossReady, bossBeaten, bossWin
+    seasonEvent, buyEventSkin, WHEEL, wheelReady, spinWheel, BOSSES, BOSS_HITS, BOSS_HEARTS, BOSS_PRIZE, BOSS_AGAIN, bossReady, bossBeaten, bossWin,
+    PET_HATCH, PET_STAGES, pet, feedPet, puzzleToday, answerPuzzle
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -126,6 +126,67 @@
     g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + dur + 0.03);
   }
+  /* ---------- 🎶 background music: a soft tune made on the fly, different for every season / world ---------- */
+  const MUSIC_PRESETS = {
+    light: { root: 262, scale: [0, 2, 4, 7, 9], beat: 0.42, wave: 'triangle' },
+    dark: { root: 220, scale: [0, 3, 5, 7, 10], beat: 0.5, wave: 'sine' },
+    ocean: { root: 196, scale: [0, 2, 4, 7, 9], beat: 0.55, wave: 'sine' },
+    sunset: { root: 247, scale: [0, 2, 4, 7, 11], beat: 0.5, wave: 'sine' },
+    forest: { root: 294, scale: [0, 2, 5, 7, 9], beat: 0.45, wave: 'triangle' },
+    winter: { root: 330, scale: [0, 3, 5, 7, 10], beat: 0.5, wave: 'sine' },
+    spring: { root: 349, scale: [0, 2, 4, 7, 9], beat: 0.36, wave: 'triangle' },
+    summer: { root: 294, scale: [0, 2, 4, 5, 7, 9], beat: 0.32, wave: 'triangle' },
+    autumn: { root: 220, scale: [0, 2, 3, 7, 8], beat: 0.5, wave: 'triangle' }
+  };
+  let music = null;
+  const musicWanted = () => S().sound && S().music !== false;
+  function musicPreset() {
+    const th = (S().theme || 'theme_light').replace('theme_', '');
+    const P = Object.assign({}, MUSIC_PRESETS[th] || MUSIC_PRESETS.light);
+    if (th === 'light') { // the classic look: every world has its own key
+      const cur = MQ.skillById[GM.currentSkill()]; const wi = cur ? Math.max(0, MQ.WORLDS.findIndex((w) => w.id === cur.world)) : 0;
+      P.root = 220 * Math.pow(2, ((wi * 5) % 12) / 12);
+    }
+    return P;
+  }
+  function musicNote(f, t0, dur, vol, wave) {
+    const a = music.a, o = a.createOscillator(), g = a.createGain();
+    o.type = wave; o.frequency.setValueAtTime(f, t0);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(music.g); o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+  function musicTick() {
+    if (!music) return;
+    if (!musicWanted()) return musicStop();
+    const a = music.a;
+    music.g.gain.setTargetAtTime(document.hidden ? 0 : (session || L) ? 0.35 : 0.75, a.currentTime, 0.4);
+    if (document.hidden) { music.next = a.currentTime + 0.2; return; }
+    const P = musicPreset(), sc = P.scale;
+    while (music.next < a.currentTime + 0.7) {
+      const t = music.next, k = music.step;
+      // a gentle random walk over the scale, resting now and then
+      music.pos = Math.max(0, Math.min(sc.length * 2 - 1, (music.pos || 4) + [-1, 1, 1, -1, 2, -2, 0][Math.floor(Math.random() * 7)]));
+      const deg = music.pos, f = P.root * Math.pow(2, (sc[deg % sc.length] + 12 * Math.floor(deg / sc.length)) / 12);
+      if (k % 8 !== 7 && Math.random() > 0.12) musicNote(f, t, P.beat * 1.6, 0.03, P.wave);
+      if (k % 4 === 0) musicNote(P.root / 2 * Math.pow(2, sc[[0, 3, 4, 0][(k / 4) % 4] % sc.length] / 12), t, P.beat * 3.8, 0.028, 'sine');
+      music.next += P.beat; music.step++;
+    }
+  }
+  function musicStart() {
+    if (music || !musicWanted()) return;
+    const a = audio(); if (!a) return;
+    const g = a.createGain(); g.gain.value = 0; g.connect(a.destination);
+    music = { a, g, next: a.currentTime + 0.3, step: 0, pos: 4, timer: setInterval(musicTick, 200) };
+  }
+  function musicStop() {
+    if (!music) return;
+    clearInterval(music.timer);
+    const { a, g } = music; g.gain.setTargetAtTime(0, a.currentTime, 0.2); setTimeout(() => { try { g.disconnect(); } catch (e) { /* ignore */ } }, 900);
+    music = null;
+  }
+  // browsers only allow sound after the first tap
+  document.addEventListener('pointerdown', () => { if (musicWanted()) musicStart(); }, { passive: true });
+
   function noise(a, t0, dur, vol, freq) {
     const len = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
@@ -506,6 +567,7 @@
     else if (tab === 'duo') body = duoTabHtml();
     else body = profileHtml();
     app.innerHTML = '<div class="screen">' + topbar() + '<div class="scroll" id="scroller">' + body + '</div>' + nav() + '</div>';
+    if (tab === 'home' && GM.pet().p.justHatched) { GM.pet().p.justHatched = false; GM.save(); setTimeout(petHatchParty, 400); }
     if (tab === 'duo') { const inp = document.getElementById('duoCode'); if (inp) inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') act.duoJoin(); }); }
     if (tab === 'home') {
       const cur = document.querySelector('.node.current');
@@ -556,7 +618,7 @@
     let h = '<div class="hero">' + mascot(74, 'happy') + '<div class="bubble">' + greet +
       '<div class="goal"><div class="row mini"><span class="grow">יעד יומי</span><span>' + Math.min(tx, goal) + ' / ' + goal + ' XP' + (tx >= goal ? ' ✅' : '') + '</span></div>' +
       '<div class="bar"><i style="width:' + Math.min(100, (tx / goal) * 100) + '%"></i></div></div></div></div>';
-    h += installCardHtml();
+    h += installCardHtml() + petCardHtml();
     if (!s.placementDone) h += '<div class="card row"><span class="big-emoji">📝</span><div class="grow"><b>מבחן מיקום</b><div class="mini">דלג ישר לרמה שלך</div></div><button class="btn small" data-a="startPlacement">התחל</button></div>';
     const curId = GM.currentSkill();
     MQ.WORLDS.forEach((w) => {
@@ -614,7 +676,7 @@
   /* ===================== challenges ===================== */
   function challengesHtml() {
     const s = S(); GM.ensureQuests();
-    let h = '<h2 class="title">⚡ אתגרים</h2>' + wheelCardHtml();
+    let h = '<h2 class="title">⚡ אתגרים</h2>' + wheelCardHtml() + puzzleCardHtml();
     h += '<div class="card row"><span class="big-emoji">⚡</span><div class="grow"><h3 style="margin:0">ריצת בזק</h3><div class="mini">60 שניות · כמה שיותר תשובות נכונות<br>שיא: <b>' + s.stats.lightningBest + '</b></div></div><button class="btn small gold" data-a="lightning">יאללה!</button></div>';
     const mc = s.mistakes.length;
     h += '<div class="card row"><span class="big-emoji">💪</span><div class="grow"><h3 style="margin:0">חיזוק</h3><div class="mini">' + (mc ? 'תרגול על נושאים שטעית בהם (' + mc + ')' : 'אין טעויות לחזק — מעולה! 🎉') + '</div></div><button class="btn small" data-a="review" ' + (mc ? '' : 'disabled') + '>תרגול</button></div>';
@@ -654,7 +716,7 @@
           (owned ? '<button class="in-bag" data-a="tab" data-v="bag">✔ בתיק — שלך לתמיד!</button>' : '<button class="btn" data-a="buyEvent" data-v="' + x.id + '" ' + (s.gems < x.price ? 'disabled' : '') + '>קנייה ב־' + x.price + '💎</button>') + '</div>';
       });
     }
-    const sections = [['consumable', 'שדרוגים'], ['chest', '🎁 תיבות הפתעה'], ['skin', '🎨 האוסף שלי — סקינים לפאי'], ['streak', '🔥 סקינים של רצף'], ['hat', 'אביזרים לפאי'], ['theme', 'ערכות צבע']];
+    const sections = [['consumable', 'שדרוגים'], ['chest', '🎁 תיבות הפתעה'], ['skin', '🎨 האוסף שלי — סקינים לפאי'], ['streak', '🔥 סקינים של רצף'], ['hat', 'אביזרים לפאי'], ['theme', 'ערכות צבע'], ['dance', '💃 ריקודי ניצחון (פאי רוקד אחרי שיעור מושלם)']];
     sections.forEach(([kind, title]) => {
       h += '<h3>' + title + '</h3>';
       if (kind === 'chest') { h += chestsHtml(); return; }
@@ -773,7 +835,11 @@
     h += '<h3>🌈 ערכות צבע <span class="bag-count">' + themes.length + '/' + allThemes + '</span></h3><div class="skin-grid">' +
       themes.map((x) => card(x.id, curTheme === x.id, '<span class="bag-emo">' + x.e + '</span>', x.n)).join('') + '</div>';
 
-    const missing = (allSkins - skins.length) + (allHats - hats.length) + (allThemes - themes.length);
+    const dances = [{ id: 'dance_wiggle', n: 'נענוע', e: '🎶' }].concat(GM.SHOP.filter((x) => x.kind === 'dance' && has(x.id)));
+    const curDance = s.dance || 'dance_wiggle', allDances = GM.SHOP.filter((x) => x.kind === 'dance').length + 1;
+    h += '<h3>💃 ריקודי ניצחון <span class="bag-count">' + dances.length + '/' + allDances + '</span></h3><p class="mini">פאי רוקד אותו אחרי שיעור מושלם 💯 · לחיצה = בחירה וצפייה</p><div class="skin-grid">' +
+      dances.map((x) => '<div class="skin-card' + (curDance === x.id ? ' on' : '') + '" data-a="equip" data-v="' + x.id + '"><div class="sc-pic"><span class="bag-emo">' + x.e + '</span></div><b>' + x.n + '</b><small>' + (curDance === x.id ? '✓ בשימוש · צפייה' : 'לחצו לבחור') + '</small></div>').join('') + '</div>';
+    const missing = (allSkins - skins.length) + (allHats - hats.length) + (allThemes - themes.length) + (allDances - dances.length);
     h += '<div class="card row">' + mascot(64, 'wink') + '<div class="grow mini">' +
       (missing ? 'עוד ' + missing + ' דברים מחכים לך! קונים ופותחים תיבות בחנות, וסקינים מיוחדים מקבלים מרצף ימים 🔥' : 'וואו! אספת הכל! אתה אלוף אמיתי 🏆') +
       '</div><button class="btn small" data-a="tab" data-v="shop">🛒 לחנות</button></div>';
@@ -845,6 +911,7 @@
     function st(e, v, t) { return '<div class="stat"><span class="e">' + e + '</span><div><b>' + v + '</b><small>' + t + '</small></div></div>'; }
     h += '<div class="card"><h3>⚙️ הגדרות</h3>' +
       '<div class="row" style="margin-bottom:12px"><span class="grow">צלילים</span><button class="btn small ghost" data-a="sound">' + (s.sound ? '🔊 פועל' : '🔇 כבוי') + '</button></div>' +
+      '<div class="row" style="margin-bottom:12px"><span class="grow">מוזיקת רקע 🎶<br><small class="mini">משתנה לפי העונה והעולם</small></span><button class="btn small ghost" data-a="musicToggle">' + (s.music !== false ? '🎶 פועלת' : '🔕 כבויה') + '</button></div>' +
       '<div class="row" style="margin-bottom:12px"><span class="grow">פאי מדבר בשפת פאי 🐥</span><button class="btn small ghost" data-a="voiceToggle">' + (s.voice !== false ? '🗣️ פועל' : '🤐 כבוי') + '</button></div>' +
       '<div class="mini" style="margin-bottom:6px">יעד יומי</div><div class="seg" style="margin-bottom:12px">' + [30, 50, 100, 200].map((g) => '<button class="btn small ghost ' + (s.dailyGoal === g ? 'on' : '') + '" data-a="goal" data-v="' + g + '">' + g + '</button>').join('') + '</div>' +
       '<div class="row" style="margin-bottom:12px"><span class="grow">שם</span><button class="btn small ghost" data-a="rename">✏️ שינוי</button></div>' +
@@ -855,6 +922,7 @@
         reps.map((r) => '<div style="border-bottom:2px solid var(--line);padding:8px 0;font-size:14px"><b>' + esc(r.skill) + '</b><div dir="auto">' + esc(r.q) + '</div><div class="mini">האפליקציה: <span dir="ltr">' + esc(r.app) + '</span> · אני: <span dir="ltr">' + esc(r.mine) + '</span></div></div>').join('') +
         '<div class="grid2" style="margin-top:10px"><button class="btn small ghost" data-a="copyReports">📋 העתקה</button><button class="btn small ghost" data-a="clearReports">🗑️ ניקוי</button></div></div>';
     }
+    h += '<div class="card row"><span class="big-emoji">📊</span><div class="grow"><h3 style="margin:0">הדוח השבועי</h3><div class="mini">כמה תרגלת, במה אתה חזק ומה כדאי לחזק — אפשר להראות להורים או למורה</div></div><button class="btn small" data-a="weekReport">לדוח</button></div>';
     h += certsCardHtml();
     h += '<div class="card"><h3>💾 גיבוי והעברה לאייפון</h3><p class="mini" style="line-height:1.6">ההתקדמות נשמרת על המכשיר הזה. כדי להעביר אותה למכשיר אחר: מעתיקים את קוד הגיבוי, ובמכשיר החדש לוחצים "שחזור" ומדביקים.</p>' +
       '<div class="grid2"><button class="btn small ghost" data-a="export">📤 קוד גיבוי</button><button class="btn small ghost" data-a="import">📥 שחזור</button></div></div>';
@@ -1137,6 +1205,108 @@
     act.wheelChest = () => { el.remove(); keyHandler = prevKey; const ch = GM.CHESTS.find((c) => c.id === res.p.v); S().gems += ch.price; openChestFlow(ch.id); };
   }
 
+  /* ===================== 🥚 Pi's pet ===================== */
+  function petCardHtml() {
+    const P = GM.pet();
+    if (!P.p.hatched) {
+      const have = GM.PET_HATCH - P.daysLeft;
+      return '<div class="card row pet-card" data-a="pet"><span class="pet-big egg-wobble">🥚</span><div class="grow"><b>ביצה מסתורית!</b><div class="mini">שומרים על רצף ' + GM.PET_HATCH + ' ימים והיא בוקעת 🔥 (' + have + '/' + GM.PET_HATCH + ')</div>' +
+        '<div class="bar" style="margin-top:6px"><i style="width:' + (have / GM.PET_HATCH) * 100 + '%"></i></div></div></div>';
+    }
+    const n = P.next, cur = P.info;
+    const pct = n ? Math.min(100, ((P.p.food - cur.need) / (n.need - cur.need)) * 100) : 100;
+    return '<div class="card row pet-card" data-a="pet"><span class="pet-big pet-bounce">' + cur.e + '</span><div class="grow"><b>' + esc(S().petName || cur.n) + '</b> <span class="mini">· ' + cur.n + '</span>' +
+      '<div class="mini">' + (n ? 'עוד ' + (n.need - P.p.food) + ' תשובות נכונות עד ' + n.e + ' ' + n.n : 'הגיע לשלב הכי גבוה! 👑') + '</div>' +
+      '<div class="bar green" style="margin-top:6px"><i style="width:' + pct + '%"></i></div></div></div>';
+  }
+  function petSheet() {
+    const P = GM.pet();
+    let body = '<div style="text-align:center"><div class="pet-huge ' + (P.p.hatched ? 'pet-bounce' : 'egg-wobble') + '">' + P.info.e + '</div>';
+    if (!P.p.hatched) body += '<h3>ביצה מסתורית 🥚</h3><p>משהו זז בפנים... כשתגיע לרצף של ' + GM.PET_HATCH + ' ימים (עוד ' + P.daysLeft + '), היא תבקע!</p>';
+    else {
+      body += '<h3>' + esc(S().petName || P.info.n) + '</h3><p class="mini">כל תשובה נכונה = ארוחה 🍎. האכלת אותו ' + P.p.food + ' פעמים.</p>' +
+        '<div class="pet-path">' + GM.PET_STAGES.slice(1).map((x, i) => '<span class="' + (i + 1 <= P.stage ? 'got' : '') + '" title="' + x.n + '">' + (i + 1 <= P.stage ? x.e : '❔') + '</span>').join('<i>→</i>') + '</div>' +
+        '<div class="row" style="margin-top:10px"><input class="input grow" id="petName" maxlength="14" placeholder="תן לו שם" value="' + esc(S().petName || '') + '"><button class="btn small" data-a="petName">שמירה</button></div>';
+    }
+    body += '<div style="height:10px"></div><button class="btn ghost" data-a="closeSheet">סגירה</button></div>';
+    sheet(body, true);
+  }
+  function petHatchParty() {
+    sfx.win(); confetti(120); fireworks(3);
+    sheet('<div style="text-align:center"><div class="pet-huge hatch-pop">🐣</div><h2>הביצה בקעה! 🎉</h2><p>שמרת על רצף של ' + GM.PET_HATCH + ' ימים — ונולד לך חבר חדש!<br>כל תשובה נכונה מאכילה אותו, והוא יגדל עד ל🐉 דרקון אגדי!</p>' +
+      '<div class="row"><input class="input grow" id="petName" maxlength="14" placeholder="איך תקרא לו?"><button class="btn small" data-a="petName">שמירה</button></div></div>', true);
+  }
+
+  /* ===================== 🧠 puzzle of the day ===================== */
+  function puzzleCardHtml() {
+    const P = GM.puzzleToday();
+    return '<div class="card row"><span class="big-emoji">🧠</span><div class="grow"><h3 style="margin:0">חידת היום</h3><div class="mini">' +
+      (P.st.solved ? 'פתרת היום! ✅ חידה חדשה מחר' : 'חידת היגיון קשה במיוחד · עד 80💎') + '</div></div><button class="btn small ' + (P.st.solved ? 'ghost' : 'gold') + '" data-a="puzzle">' + (P.st.solved ? 'לראות' : 'לנסות!') + '</button></div>';
+  }
+  function puzzleSheet(msg) {
+    const P = GM.puzzleToday();
+    let body = '<div class="puzzle"><div class="pz-head">🧠 חידת היום</div><div class="pz-q">' + P.q + '</div>';
+    if (P.st.solved) body += '<div class="pt-box pt-ans"><b>✅ התשובה: ' + P.a + '</b><div>' + P.why + '</div></div><button class="btn" data-a="closeSheet">סגירה</button>';
+    else {
+      body += '<div class="row"><input class="input grow" id="pzIn" inputmode="numeric" dir="ltr" placeholder="התשובה שלך" autocomplete="off"><button class="btn small gold" data-a="puzzleOk">בדיקה</button></div>' +
+        '<div class="mini" id="pzMsg" style="min-height:22px;margin-top:8px;font-weight:700">' + (msg || 'ניסיון ראשון = 80💎 · עד 3 ניסיונות = 50💎 · אחר כך 30💎') + '</div>' +
+        (P.st.tries >= 3 ? '<div class="pt-box pt-tip"><b>💡 רמז:</b> ' + P.why.split(/[.:]/)[0] + '...</div>' : '') +
+        '<button class="btn ghost" data-a="closeSheet">אחר כך</button>';
+    }
+    sheet(body + '</div>', true);
+    const inp = document.getElementById('pzIn'); if (inp) { inp.focus(); inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') puzzleCheck(); }); }
+  }
+  function puzzleCheck() {
+    const v = (document.getElementById('pzIn') || {}).value || ''; if (!v.trim()) return;
+    const r = GM.answerPuzzle(v);
+    if (r.ok) { sfx.win(); confetti(100); themeRush(20, 'down', ['🧠', '💎', '✨']); puzzleSheet(); const h = document.querySelector('.pz-head'); if (h) h.innerHTML = '🎉 פתרת! +' + r.gems + '💎'; return; }
+    sfx.bad(); puzzleSheet('לא בדיוק 🤔 נסה שוב! (ניסיון ' + r.tries + ')');
+    const m = document.getElementById('pzMsg'); if (m) m.style.color = 'var(--bad)';
+  }
+
+  /* ===================== 📊 weekly report ===================== */
+  function showReport() {
+    const s = S(), days = [], names = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+    for (let i = 6; i >= 0; i--) { const t = Date.now() - i * 86400000, k = GM.today(t), w = (s.week || {})[k] || { c: 0, a: 0 }; days.push({ k, n: names[new Date(t).getDay()], xp: s.history[k] || 0, c: w.c, a: w.a }); }
+    const tot = days.reduce((o, d) => ({ xp: o.xp + d.xp, c: o.c + d.c, a: o.a + d.a, act: o.act + (d.xp > 0 || d.a > 0 ? 1 : 0) }), { xp: 0, c: 0, a: 0, act: 0 });
+    const mx = Math.max(10, ...days.map((d) => d.xp));
+    const skills = MQ.SKILLS.map((x) => ({ x, st: GM.sk(x.id) })).filter((o) => o.st.total >= 4);
+    const acc = (o) => o.st.correct / o.st.total;
+    const strong = skills.filter((o) => acc(o) >= 0.85).sort((a, b) => acc(b) - acc(a) || b.st.total - a.st.total).slice(0, 5);
+    const miss = {}; (s.mistakes || []).forEach((m) => { miss[m] = (miss[m] || 0) + 1; });
+    const weak = MQ.SKILLS.map((x) => ({ x, st: GM.sk(x.id), m: miss[x.id] || 0 })).filter((o) => o.m >= 2 || (o.st.total >= 4 && acc(o) < 0.7)).sort((a, b) => b.m - a.m).slice(0, 5);
+    const pct = (o) => Math.round(acc(o) * 100) + '%';
+    const P = GM.pet();
+    const from = days[0].k.split('-').reverse().slice(0, 2).join('.'), to = days[6].k.split('-').reverse().slice(0, 2).join('.');
+    const el = document.createElement('div'); el.id = 'cert';
+    el.innerHTML = '<div class="cert-page report"><div class="rep-head">📊 הדוח השבועי של ' + esc(s.name || 'מתמטיקאי/ת') + '<small>' + from + ' – ' + to + ' · מתמטיקוויסט</small></div>' +
+      '<div class="rep-stats"><div><b>' + tot.act + '/7</b><small>ימים שתרגלת</small></div><div><b>' + tot.xp + '</b><small>XP השבוע</small></div><div><b>' + tot.a + '</b><small>תרגילים</small></div><div><b>' + (tot.a ? Math.round((tot.c / tot.a) * 100) + '%' : '—') + '</b><small>דיוק</small></div></div>' +
+      '<div class="rep-chart">' + days.map((d) => '<div class="col"><b>' + (d.xp || '') + '</b><i style="height:' + Math.max(3, (d.xp / mx) * 90) + 'px"></i><span>' + d.n + '</span></div>').join('') + '</div>' +
+      '<div class="rep-cols"><div class="rep-box good"><h4>💪 נושאים חזקים</h4>' + (strong.length ? '<ul>' + strong.map((o) => '<li>' + o.x.icon + ' ' + esc(o.x.name) + ' <span>' + pct(o) + '</span></li>').join('') + '</ul>' : '<p class="mini">עוד מעט יהיו כאן — צריך לתרגל קצת יותר 🙂</p>') + '</div>' +
+      '<div class="rep-box weak"><h4>🎯 כדאי לחזק</h4>' + (weak.length ? '<ul>' + weak.map((o) => '<li>' + o.x.icon + ' ' + esc(o.x.name) + ' <span>' + (o.st.total ? pct(o) : '') + '</span></li>').join('') + '</ul><p class="mini">טיפ: ⚡ אתגרים ← 💪 חיזוק מתרגל בדיוק את אלה</p>' : '<p class="mini">אין נושאים חלשים — כל הכבוד! 🌟</p>') + '</div></div>' +
+      '<div class="rep-more">🔥 רצף: <b>' + s.streak + '</b> ימים (שיא ' + s.bestStreak + ') · 🎖️ רמה ' + GM.playerLevel(s.xp) + ' · 👑 ' + MQ.SKILLS.filter((x) => GM.sk(x.id).lvl >= GM.MAX_LVL).length + ' נושאים בזהב · ' + P.info.e + ' ' + (P.p.hatched ? esc(s.petName || P.info.n) : 'ביצה') + '</div></div>' +
+      '<div class="cert-btns"><button class="btn gold" data-a="certPrint">🖨️ הדפסה</button><button class="btn ghost" data-a="reportClose">סגירה</button></div>';
+    const old = document.getElementById('cert'); if (old) old.remove();
+    document.body.appendChild(el);
+  }
+
+  /* ===================== 💃 victory dances ===================== */
+  function danceHtml(id, size) {
+    const d = (id || 'dance_wiggle').replace('dance_', '');
+    return '<div class="dance-stage d-' + d + '">' + (d === 'disco' ? '<div class="disco-ball">🌟</div><div class="disco-lights"></div>' : '') +
+      '<div class="dance-pi">' + mascot(size || 120, 'star') + '</div>' + (d === 'floss' ? '' : '') + '</div>';
+  }
+  function danceShow(id) {
+    const it = GM.SHOP.find((x) => x.id === id) || { n: 'נענוע', e: '🎶' };
+    sheet('<div style="text-align:center">' + danceHtml(id, 120) + '<h3>' + it.e + ' ' + it.n + '</h3><p class="mini">זה הריקוד שפאי יעשה אחרי כל שיעור מושלם 💯</p><button class="btn" data-a="closeSheetRender">מגניב! 😎</button></div>', true);
+    danceTune();
+  }
+  function danceTune() {
+    const a = audio(); if (!a) return;
+    const t0 = a.currentTime + 0.05;
+    [523, 659, 784, 659, 523, 659, 784, 1046].forEach((f, i) => osc(a, f, t0 + i * 0.16, 0.14, 'square', 0.05));
+  }
+
   /* ===================== 👹 boss battle at the end of every world ===================== */
   function bossNodeHtml(w) {
     const [e, n] = GM.BOSSES[w.id] || ['👹', 'הבוס'];
@@ -1208,6 +1378,7 @@
   const myName = () => (S().name || 'שחקן').slice(0, 20);
   function duoSend(m) { if (DUO && DUO.conn && DUO.conn.open) try { DUO.conn.send(m); } catch (e) { /* ignore */ } }
   function duoScreen(inner) {
+    keyHandler = null;
     app.innerHTML = '<div class="screen"><div class="scroll duo-lobby"><div class="duo-card">' + inner + '</div></div></div>';
   }
   // the "⚔️ קרב חברים" tab in the bottom bar
@@ -1276,6 +1447,7 @@
     const name = DUO.friend || 'החבר';
     DUO.lost = true;
     if (session && session.kind === 'duo') { banner('📡 ' + esc(name) + ' התנתק<small>אפשר להמשיך לבד</small>', 't1'); return; }
+    if (DUO.mode === 'boss' && !DUO.over && DUO.world && DUO.lastSession) return duoBossEnd(false);
     if (DUO.my.done) return duoResult();
     duoLeave(true);
     duoScreen('<div class="duo-emo">📡</div><h2>' + esc(name) + ' התנתק</h2><button class="btn" data-a="duo">חדר חדש</button><div style="height:8px"></div><button class="btn ghost" data-a="duoLeave">חזרה</button>');
@@ -1289,15 +1461,20 @@
     if (!DUO || !m || typeof m !== 'object') return;
     if (m.t === 'full') { duoMsg('בחדר הזה כבר משחקים שניים 🙈', true); duoLeave(true); return; }
     if (m.t === 'hello') { DUO.friend = String(m.name || 'חבר').slice(0, 20); return DUO.host ? duoPickScreen() : duoGuestWait(); }
-    if (m.t === 'start') return duoStart(m.seed >>> 0, String(m.world));
-    if (m.t === 'ans') { DUO.their.ans[m.i | 0] = !!m.ok; duoFriendUpdate(); return; }
+    if (m.t === 'start') return duoStart(m.seed >>> 0, String(m.world), m.mode === 'boss' ? 'boss' : 'race');
+    if (m.t === 'ans') { DUO.their.ans[m.i | 0] = !!m.ok; duoFriendUpdate(); if (DUO.mode === 'boss') duoBossCheck(); return; }
     if (m.t === 'done') { DUO.their.done = { correct: m.correct | 0, secs: m.secs | 0 }; duoFriendUpdate(); if (DUO.my.done) duoResult(); return; }
     if (m.t === 'again') { DUO.their = { ans: [], done: null }; DUO.my = { done: null }; return DUO.host ? duoPickScreen() : duoGuestWait(); }
   }
-  function duoPickScreen() {
-    sfx.win();
+  function duoPickScreen(quiet) {
+    if (!quiet) sfx.win();
+    DUO.mode = DUO.mode || 'race';
     const worlds = MQ.WORLDS.filter((w) => GM.worldUnlocked(w.id));
-    duoScreen('<div class="duo-emo">🤝</div><h2>' + esc(DUO.friend) + ' הצטרף!</h2><p>בחר עולם לשלב שלכם:</p><div class="duo-worlds">' +
+    duoScreen('<div class="duo-emo">🤝</div><h2>' + esc(DUO.friend) + ' הצטרף!</h2>' +
+      '<p>איך משחקים?</p><div class="duo-modes">' +
+      '<button class="duo-mode ' + (DUO.mode === 'race' ? 'on' : '') + '" data-a="duoMode" data-v="race"><span>⚔️</span><b>מרוץ</b><small>מי עונה נכון על יותר</small></button>' +
+      '<button class="duo-mode ' + (DUO.mode === 'boss' ? 'on' : '') + '" data-a="duoMode" data-v="boss"><span>👹</span><b>בוס ביחד</b><small>נלחמים יחד בבוס ענק</small></button></div>' +
+      '<p>בחר עולם:</p><div class="duo-worlds">' +
       worlds.map((w) => '<button class="cert-chip" style="--c:' + w.color + '" data-a="duoGo" data-v="' + w.id + '">' + w.emoji + ' ' + esc(w.name) + '</button>').join('') + '</div>' +
       '<button class="btn ghost" data-a="duoLeave">יציאה</button>');
   }
@@ -1306,19 +1483,59 @@
     duoScreen('<div class="duo-emo">🤝</div><h2>התחברת ל' + esc(DUO.friend) + '!</h2><div class="duo-wait">מחכים ש' + esc(DUO.friend) + ' יבחר שלב<span class="dots"></span></div><button class="btn ghost" data-a="duoLeave">יציאה</button>');
   }
   // the same seed gives both players exactly the same questions
-  function duoQuestions(seed, wid) {
+  function duoQuestions(seed, wid, n) {
     const R = MQ.makeRng(seed), sks = GM.skillsOf(wid), out = [];
-    for (let i = 0; i < DUO_LEN; i++) out.push(MQ.build(R.pick(sks).id, i < 3 ? 1 : 2, R));
+    for (let i = 0; i < (n || DUO_LEN); i++) out.push(MQ.build(R.pick(sks).id, i < 3 ? 1 : 2, R));
     return out;
   }
-  function duoStart(seed, wid) {
+  function duoStart(seed, wid, mode) {
     if (!DUO || !worldOf(wid)) return;
-    DUO.world = wid; DUO.their = { ans: [], done: null }; DUO.my = { done: null };
-    startSession('duo', { queue: duoQuestions(seed, wid) });
-    banner('👫 יאללה, ' + esc(DUO.friend) + ' משחק איתך!<small>' + worldOf(wid).emoji + ' ' + esc(worldOf(wid).name) + '</small>', 't1');
+    DUO.world = wid; DUO.mode = mode || 'race'; DUO.over = false; DUO.lastSession = null; DUO.their = { ans: [], done: null }; DUO.my = { done: null };
+    startSession('duo', { queue: duoQuestions(seed, wid, DUO.mode === 'boss' ? 80 : DUO_LEN) });
+    if (DUO.mode === 'boss') { const [e, n] = GM.BOSSES[wid]; banner(e + ' ' + n + ' הענק הופיע!<small>אתה ו' + esc(DUO.friend) + ' נלחמים ביחד 🤝</small>', 't1'); }
+    else banner('👫 יאללה, ' + esc(DUO.friend) + ' משחק איתך!<small>' + worldOf(wid).emoji + ' ' + esc(worldOf(wid).name) + '</small>', 't1');
+  }
+  /* 👹 boss together: every correct answer of either player hits the giant boss, every mistake heals it a little */
+  const COOP_HP = 20, COOP_HEARTS = 3;
+  function coopState() {
+    const s = session && session.kind === 'duo' ? session : DUO.lastSession || { correct: 0, answered: 0 };
+    const myOk = s.correct, myBad = s.answered - s.correct;
+    const a = DUO.their.ans, thOk = a.filter((x) => x === true).length, thBad = a.filter((x) => x === false).length;
+    const hp = Math.max(0, Math.min(COOP_HP, COOP_HP - myOk - thOk + myBad + thBad));
+    return { hp, myOk, thOk, myHearts: Math.max(0, COOP_HEARTS - myBad), thHearts: Math.max(0, COOP_HEARTS - thBad) };
+  }
+  function duoBossCheck() {
+    if (!DUO || DUO.mode !== 'boss' || DUO.over) return;
+    const c = coopState();
+    if (c.hp <= 0) return duoBossEnd(true);
+    if (c.myHearts <= 0 && c.thHearts <= 0) return duoBossEnd(false);
+  }
+  function duoBossOut() {
+    DUO.lastSession = { correct: session.correct, answered: session.answered };
+    session = null;
+    duoScreen('<div class="duo-emo">💔</div><h2>נגמרו לך הלבבות!</h2><p>אבל ' + esc(DUO.friend) + ' עדיין נלחם — תעודד אותו! 📣</p>' + duoPanelHtml() + '<div class="duo-wait">מחכים לסוף הקרב<span class="dots"></span></div>');
+  }
+  function duoBossEnd(win) {
+    DUO.over = true;
+    const c = coopState();
+    if (session && session.kind === 'duo') DUO.lastSession = { correct: session.correct, answered: session.answered };
+    session = null; const fb = document.getElementById('fb'); if (fb) fb.remove();
+    const [e, n] = GM.BOSSES[DUO.world];
+    const gems = c.myOk * 2 + (win ? 40 : 0); S().gems += gems; GM.save();
+    duoScreen((win ? '<div class="boss-defeat"><span class="bd-boss">' + e + '</span><span class="bd-pi">' + mascot(100, 'star') + '</span></div><h2>ניצחתם את ' + n + '! 🤝⚔️</h2>' : '<div class="duo-emo">' + e + '</div><h2>' + n + ' ניצח הפעם 😅</h2><p>בפעם הבאה ביחד תצליחו!</p>') +
+      '<div class="duo-score"><div><b>' + esc(myName()) + '</b><span>⚔️ ' + c.myOk + '</span><small>מכות בבוס</small></div><div><b>' + esc(DUO.friend) + '</b><span>⚔️ ' + c.thOk + '</span><small>מכות בבוס</small></div></div>' +
+      '<div class="reward-line">💎 +' + gems + ' יהלומים' + (win ? ' (כולל 40 על הניצחון!)' : '') + '</div>' +
+      (DUO.lost ? '' : '<button class="btn" data-a="duoAgain">🔁 עוד קרב ביחד</button><div style="height:8px"></div>') + '<button class="btn ghost" data-a="duoLeave">יציאה</button>');
+    if (win) { sfx.win(); confetti(140); fireworks(4); } else sfx.bad();
   }
   function duoPanelHtml() {
     if (!DUO) return '';
+    if (DUO.mode === 'boss') {
+      const c = coopState(), [e, n] = GM.BOSSES[DUO.world] || ['👹', 'הבוס'];
+      return '<div class="boss-panel coop" id="duoPanel"><span class="bp-e">' + e + '</span><div class="grow"><div class="bp-name">' + n + ' הענק</div>' +
+        '<div class="bp-hp"><i style="width:' + (c.hp / COOP_HP) * 100 + '%"></i><span>❤️ ' + c.hp + '/' + COOP_HP + '</span></div>' +
+        '<div class="bp-me">אני: ' + '❤️'.repeat(c.myHearts) + '🤍'.repeat(COOP_HEARTS - c.myHearts) + ' · ' + esc(DUO.friend) + (DUO.lost ? ' 📡' : '') + ': ' + '❤️'.repeat(c.thHearts) + '🤍'.repeat(COOP_HEARTS - c.thHearts) + '</div></div></div>';
+    }
     const a = DUO.their.ans, n = a.filter((x) => x !== undefined).length, good = a.filter(Boolean).length;
     return '<div class="duo-panel" id="duoPanel"><span class="dp-who">👤 ' + esc(DUO.friend) + (DUO.lost ? ' 📡' : '') + '</span>' +
       '<span class="dp-dots">' + Array.from({ length: DUO_LEN }, (_, i) => '<i class="' + (a[i] === true ? 'ok' : a[i] === false ? 'no' : '') + '"></i>').join('') + '</span>' +
@@ -1498,7 +1715,7 @@
     }
     if (s.kind === 'placement') { s.worldAsked++; if (r.ok) s.worldCorrect++; }
     if (s.kind === 'boss') { bossAfterAnswer(r.ok); s.bestHit = Math.max(s.bestHit || 0, s.bossHit); }
-    if (s.kind === 'duo') duoSend({ t: 'ans', i: s.idx, ok: !!r.ok });
+    if (s.kind === 'duo') { duoSend({ t: 'ans', i: s.idx, ok: !!r.ok }); if (DUO && DUO.mode === 'boss') duoFriendUpdate(); }
     if (carriesCombo(s)) S().combo = s.combo;
     GM.save();
     // mark choices
@@ -1598,6 +1815,10 @@
     const s = session; if (!s) return;
     // in-lesson level/quest popups are shown at the end
     if (s.kind === 'placement' && s.worldAsked >= s.perWorld) return placementStep();
+    if (s.kind === 'duo' && DUO && DUO.mode === 'boss') {
+      duoBossCheck(); if (DUO.over) return;
+      if (coopState().myHearts <= 0) return duoBossOut();
+    }
     if (s.kind === 'boss') {
       if (s.bossHit >= GM.BOSS_HITS || s.hearts <= 0) return bossEnd();
       if (s.idx + 2 >= s.queue.length) s.queue = s.queue.concat(bossQuestions(s.world, 8));
@@ -1640,6 +1861,7 @@
       if (e.type === 'ach') return '<div class="reward-line" ' + st + '>🏆 הישג חדש: ' + e.a.e + ' ' + e.a.n + ' <span class="price">+' + e.a.g + '💎</span>' +
         (/^w_/.test(e.a.id) ? ' <button class="btn small gold" data-a="cert" data-v="' + e.a.id.slice(2) + '">🏅 התעודה שלי</button>' : '') + '</div>';
       if (e.type === 'skinUnlock') { const si = GM.skinInfo(e.skin); return '<div class="reward-line" ' + st + '>🔥 רצף מטורף! פתחת את <b>' + si.n + '</b> — לך לחנות ללבוש אותו!</div>'; }
+      if (e.type === 'pet') { const x = GM.PET_STAGES[e.stage]; return '<div class="reward-line" ' + st + '>' + x.e + ' ' + esc(S().petName || 'חיית המחמד שלך') + ' גדל והפך ל' + x.n + '!</div>'; }
       if (e.type === 'goal') return '<div class="reward-line" ' + st + '>🎯 היעד היומי הושלם! <span class="price">+' + e.gems + '💎</span></div>';
       if (e.type === 'level') return '<div class="reward-line" ' + st + '>🎖️ עלית לרמה ' + e.level + '! <span class="price">+20💎</span></div>';
       return '';
@@ -1650,7 +1872,7 @@
     const s = session;
     if (s.kind === 'placement') return finishPlacement();
     if (s.kind === 'boss') return bossEnd();
-    if (s.kind === 'duo') return DUO ? duoEnd() : act.home();
+    if (s.kind === 'duo') return !DUO ? act.home() : DUO.mode === 'boss' ? duoBossOut() : duoEnd();
     const secs = Math.round((Date.now() - s.start) / 1000);
     const acc = Math.round((s.correct / Math.max(1, s.answered)) * 100);
     let res, title, extra = '';
@@ -1664,7 +1886,7 @@
       title = res.perfect ? '💯 שיעור מושלם!' : rng.pick(['כל הכבוד!', 'שיעור הושלם!', 'עבודה מעולה!']);
     }
     const totalXp = s.xp + res.bonusXp;
-    let h = '<div class="screen"><div class="end">' + mascot(130, res.perfect ? 'wow' : 'happy') + '<h1>' + title + '</h1>' + extra +
+    let h = '<div class="screen"><div class="end">' + (res.perfect ? danceHtml(S().dance || 'dance_wiggle', 130) : mascot(130, 'happy')) + '<h1>' + title + '</h1>' + extra +
       '<div class="end-stats">' +
       '<div class="s" style="border-color:var(--gold)"><div class="h" style="background:var(--gold)">XP</div><div class="v">⭐ ' + totalXp + '</div></div>' +
       '<div class="s" style="border-color:var(--ok);animation-delay:.12s"><div class="h" style="background:var(--ok)">דיוק</div><div class="v">🎯 ' + acc + '%</div></div>' +
@@ -1678,6 +1900,7 @@
     session = null;
     app.innerHTML = h;
     sfx.win(); confetti(res.perfect ? 120 : 60);
+    if (res.perfect) setTimeout(danceTune, 500);
     keyHandler = (e) => { if (e.key === 'Enter') (res.newDay ? act.streakShow : act.home)(); };
     const g = allEv.find((e) => e.type === 'goal'); if (g) setTimeout(() => goalParty(g), 700);
   }
@@ -1867,10 +2090,18 @@
     wheel() { wheelFlow(); },
     boss(v) { startBoss(v); },
     duo() { duoLobby(); },
+    musicToggle() { S().music = S().music === false; GM.save(); if (S().music) { if (!S().sound) { S().sound = true; GM.save(); } musicStart(); } else musicStop(); render(); },
+    pet() { petSheet(); },
+    petName() { const v = ((document.getElementById('petName') || {}).value || '').trim().slice(0, 14); S().petName = v; GM.save(); closeSheet(); render(); },
+    puzzle() { puzzleSheet(); },
+    puzzleOk() { puzzleCheck(); },
+    weekReport() { showReport(); },
+    reportClose() { const r = document.getElementById('cert'); if (r) r.remove(); },
     duoHost() { duoHost(0); },
     duoJoin() { duoJoin(); },
     duoLeave() { duoSend({ t: 'bye' }); duoLeave(false); },
-    duoGo(v) { if (!DUO || !DUO.conn) return; const seed = (Math.random() * 4294967295) >>> 0; duoSend({ t: 'start', seed, world: v }); duoStart(seed, v); },
+    duoGo(v) { if (!DUO || !DUO.conn) return; const seed = (Math.random() * 4294967295) >>> 0, mode = DUO.mode || 'race'; duoSend({ t: 'start', seed, world: v, mode }); duoStart(seed, v, mode); },
+    duoMode(v) { if (!DUO) return; DUO.mode = v === 'boss' ? 'boss' : 'race'; duoPickScreen(true); },
     duoAgain() { duoSend({ t: 'again' }); DUO.their = { ans: [], done: null }; DUO.my = { done: null }; if (DUO.host) duoPickScreen(); else duoGuestWait(); },
     bossLocked(v) { const [e, n] = GM.BOSSES[v]; sheet('<div style="text-align:center"><div style="font-size:70px">' + e + '</div><h3>' + n + ' מחכה לך...</h3><p>כדי להילחם בבוס צריך לסיים את כל הנושאים בעולם הזה (לפחות רמה 1 בכל נושא).</p><button class="btn" data-a="closeSheet">הבנתי! 💪</button></div>', true); },
     bossAgain(v) { startBoss(v); },
@@ -1919,8 +2150,8 @@
     buy(v) { const err = GM.buy(v); if (err) { sheet('<h3>' + err + '</h3><button class="btn" data-a="closeSheet">אוקיי</button>', true); return; } sfx.win(); confetti(30); render(); },
     openChest(v) { openChestFlow(v); },
     equip(v) {
-      if (!S().owned.includes(v) && !['skin_classic', 'hat_none', 'theme_light'].includes(v)) return;
-      if (v.startsWith('hat_')) S().hat = v; else if (v.startsWith('skin_')) S().skin = v; else S().theme = v;
+      if (!S().owned.includes(v) && !['skin_classic', 'hat_none', 'theme_light', 'dance_wiggle'].includes(v)) return;
+      if (v.startsWith('hat_')) S().hat = v; else if (v.startsWith('skin_')) S().skin = v; else if (v.startsWith('dance_')) { S().dance = v; GM.save(); return danceShow(v); } else S().theme = v;
       GM.save(); sfx.tap();
       const sc = document.getElementById('scroller'); const y = sc ? sc.scrollTop : 0, wy = window.scrollY;
       render();
