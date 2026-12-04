@@ -556,6 +556,7 @@
     let h = '<div class="hero">' + mascot(74, 'happy') + '<div class="bubble">' + greet +
       '<div class="goal"><div class="row mini"><span class="grow">יעד יומי</span><span>' + Math.min(tx, goal) + ' / ' + goal + ' XP' + (tx >= goal ? ' ✅' : '') + '</span></div>' +
       '<div class="bar"><i style="width:' + Math.min(100, (tx / goal) * 100) + '%"></i></div></div></div></div>';
+    h += installCardHtml();
     if (!s.placementDone) h += '<div class="card row"><span class="big-emoji">📝</span><div class="grow"><b>מבחן מיקום</b><div class="mini">דלג ישר לרמה שלך</div></div><button class="btn small" data-a="startPlacement">התחל</button></div>';
     const curId = GM.currentSkill();
     MQ.WORLDS.forEach((w) => {
@@ -1955,7 +1956,47 @@
   // keep streak/quests fresh when returning to the app
   document.addEventListener('visibilitychange', () => { if (!document.hidden) GM.statsPing(); if (!document.hidden && !session && !L) render(); });
 
+  /* ===================== 📲 add the game to the phone's home screen ===================== */
+  let installEvt = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; if (tab === 'home' && !session && !L && S().onboarded) render(); });
+  window.addEventListener('appinstalled', () => { installEvt = null; S().installHide = true; GM.save(); });
+  const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isPhone = () => isIOS() || /android/i.test(navigator.userAgent);
+  function installCardHtml() {
+    if (isStandalone() || S().installHide || (!isPhone() && !installEvt)) return '';
+    return '<div class="card row install-card"><img src="icon-192.png" alt="" class="ic-icon"><div class="grow"><b>📲 מתמטיקוויסט על מסך הבית</b><div class="mini">פותחים בלחיצה אחת, כמו אפליקציה אמיתית — וזה עובד גם בלי אינטרנט!</div></div>' +
+      '<div class="ic-btns"><button class="btn small" data-a="install">הוספה</button><button class="ic-x" data-a="installHide" title="לא עכשיו">✕</button></div></div>';
+  }
+  function installFlow() {
+    if (isStandalone()) return;
+    if (installEvt) {   // Android / Chrome: the real "install" window
+      const ev = installEvt; installEvt = null;
+      ev.prompt();
+      ev.userChoice.then((c) => { if (c && c.outcome === 'accepted') { S().installHide = true; GM.save(); } render(); }).catch(() => {});
+      return;
+    }
+    const inApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|TikTok|Snapchat/i.test(navigator.userAgent);
+    let body = '<div style="text-align:center"><img src="icon-192.png" alt="" style="width:72px;height:72px;border-radius:18px"><h3>📲 הוספה למסך הבית</h3></div>';
+    if (isIOS()) {
+      body += (inApp ? '<p class="install-warn">⚠️ קודם פותחים את הקישור ב־<b>Safari</b>: לוחצים על ⋯ או על 🧭 ובוחרים "פתיחה ב־Safari".</p>' : '') +
+        '<ol class="install-steps"><li>לוחצים למטה על כפתור <b>השיתוף</b> <span class="ios-share">⬆️</span></li><li>גוללים ולוחצים על <b>"הוספה למסך הבית"</b> ➕</li><li>לוחצים <b>"הוסף"</b> למעלה — וזהו! 🎉</li></ol>';
+    } else {
+      body += (inApp ? '<p class="install-warn">⚠️ קודם פותחים את הקישור ב־<b>Chrome</b>: לוחצים על ⋮ ובוחרים "פתיחה בדפדפן".</p>' : '') +
+        '<ol class="install-steps"><li>לוחצים על <b>⋮</b> (שלוש הנקודות) למעלה</li><li>בוחרים <b>"הוספה למסך הבית"</b> או <b>"התקנת אפליקציה"</b> 📲</li><li>לוחצים <b>"התקנה"</b> — וזהו! 🎉</li></ol>';
+    }
+    body += '<p class="mini" style="text-align:center">אחרי זה פאי יחכה לך על מסך הבית 🐥</p><button class="btn" data-a="closeSheet">הבנתי!</button>';
+    sheet(body, true);
+  }
+  act.install = installFlow;
+  act.installHide = () => { S().installHide = true; GM.save(); render(); };
+
   window.MQUI = { render, act, get session() { return session; } };
   render();
   GM.statsPing();
+  // a link ending in #install opens the "add to home screen" window right away
+  if (/install/i.test(location.hash) && !isStandalone()) {
+    history.replaceState(null, '', location.pathname + location.search);
+    setTimeout(installFlow, 1200);
+  }
 })();

@@ -218,6 +218,14 @@ button { font-family: inherit; }
 .nav button { background: none; border: 2px solid transparent; border-radius: 14px; font-size: 25px; padding: 5px 2px; flex: 1; min-width: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; color: var(--muted); }
 .nav button span { font-size: 11px; font-weight: 700; margin-top: 2px; white-space: nowrap; }
 @media (max-width: 400px) { .nav button { font-size: 22px; } .nav button span { font-size: 10px; letter-spacing: -.2px; } }
+/* 📲 add to home screen */
+.install-card { gap: 10px; border: 2px solid var(--pri); }
+.ic-icon { width: 48px; height: 48px; border-radius: 12px; flex: 0 0 auto; }
+.ic-btns { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.ic-x { border: 0; background: none; color: var(--muted); font-size: 14px; cursor: pointer; }
+.install-steps { line-height: 1.9; font-size: 17px; padding-inline-start: 22px; }
+.ios-share { display: inline-block; background: #e0f2fe; border-radius: 6px; padding: 0 4px; }
+.install-warn { background: #fef3c7; border: 2px solid #f59e0b; border-radius: 12px; padding: 8px 10px; color: #78350f; }
 /* ⚔️ friends battle (online) */
 .duo-lobby { display: flex; align-items: center; justify-content: center; }
 .duo-card { text-align: center; }
