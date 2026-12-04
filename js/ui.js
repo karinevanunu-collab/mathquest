@@ -222,6 +222,7 @@
     skin_ninja: { body: '#1f2937', dark: '#030712', fx: 'ninja' },
     skin_ghost: { body: '#f1f5f9', dark: '#cbd5e1', fx: 'ghost', pi: '#94a3b8' },
     skin_ice: { body: ['#e0f2fe', '#7dd3fc', '#38bdf8'], dark: '#0284c7', fx: 'ice' },
+    skin_snow: { body: ['#ffffff', '#e0f2fe', '#bae6fd'], dark: '#0369a1', fx: 'snow', pi: '#0284c7' },
     skin_robot: { body: ['#e5e7eb', '#9ca3af', '#6b7280'], dark: '#374151', fx: 'robot' },
     skin_fire: { body: ['#fde047', '#f97316', '#dc2626'], dark: '#991b1b', fx: 'fire' },
     skin_galaxy: { body: ['#7c3aed', '#312e81', '#0f172a'], dark: '#1e1b4b', fx: 'galaxy' },
@@ -289,6 +290,14 @@
       if (hat !== 'hat_glasses' && mood !== 'cool') over += '<rect x="27" y="36" width="22" height="19" rx="6" fill="rgba(74,222,128,.18)" stroke="#e2e8f0" stroke-width="2.5"/>' +
         '<rect x="51" y="36" width="22" height="19" rx="6" fill="rgba(74,222,128,.18)" stroke="#e2e8f0" stroke-width="2.5"/><path d="M49 44 L51 44" stroke="#e2e8f0" stroke-width="2.5"/>';
     }
+    if (sk.fx === 'snow') {
+      // falling snowflakes, a wool beanie with a pom-pom and a striped scarf
+      back += [[6, 0, 2.6], [86, 0.8, 3.1], [16, 1.6, 2.9], [78, 2.2, 2.4]].map(([x, d, t]) => '<text x="' + x + '" y="0" font-size="9" fill="#fff" stroke="#93c5fd" stroke-width=".4">❄<animate attributeName="y" values="-6;100" dur="' + t + 's" begin="-' + d + 's" repeatCount="indefinite"/></text>').join('');
+      front += '<path d="M24 30 Q24 8 50 8 Q76 8 76 30 Z" fill="#ef4444"/><rect x="22" y="26" width="56" height="9" rx="4.5" fill="#fff"/>' +
+        '<path d="M30 14 L30 26 M40 10 L40 26 M50 9 L50 26 M60 10 L60 26 M70 14 L70 26" stroke="#b91c1c" stroke-width="2" opacity=".5"/><circle cx="50" cy="6" r="6" fill="#fff"/>' +
+        '<path d="M20 70 Q50 80 80 70 L80 78 Q50 88 20 78 Z" fill="#ef4444"/><path d="M30 73 L30 82 M42 76 L42 85 M58 76 L58 85 M70 73 L70 82" stroke="#fff" stroke-width="3"/>' +
+        '<path d="M64 78 L70 96 L60 96 L58 80 Z" fill="#dc2626"/>';
+    }
     if (sk.fx === 'hero') {
       // waving cape behind the body
       back += '<path fill="#b91c1c" d="M24 40 Q50 30 76 40 L94 98 Q72 92 50 98 Q28 92 6 98 Z"><animate attributeName="d" dur="1.6s" repeatCount="indefinite" values="M24 40 Q50 30 76 40 L94 98 Q72 92 50 98 Q28 92 6 98 Z;M24 40 Q50 30 76 40 L98 94 Q74 100 50 94 Q26 100 2 94 Z;M24 40 Q50 30 76 40 L94 98 Q72 92 50 98 Q28 92 6 98 Z"/></path>' +
@@ -352,7 +361,7 @@
   }
   function nav() {
     GM.ensureQuests();
-    const qDot = S().quests.list.some((q) => !q.done);
+    const qDot = S().quests.list.some((q) => !q.done) || GM.wheelReady();
     const items = [['home', '🏠', 'מסלול'], ['challenges', '⚡', 'אתגרים'], ['ach', '🏆', 'הישגים'], ['shop', '🛒', 'חנות'], ['bag', '🎒', 'תיק גב'], ['profile', '👤', 'פרופיל']];
     return '<div class="nav">' + items.map(([id, e, t]) => '<button data-a="tab" data-v="' + id + '" class="' + (tab === id ? 'on' : '') + '">' + e + '<span>' + t + '</span>' + (id === 'challenges' && qDot ? '<i class="dot"></i>' : '') + '</button>').join('') + '</div>';
   }
@@ -565,6 +574,7 @@
           (un ? sk.icon : '🔒') + (un && st.lvl > 0 ? '<span class="lvl">' + (gold ? '👑' : '⭐' + st.lvl) + '</span>' : '') + '</button></div>' +
           '<div class="node-label">' + sk.name + '</div></div>';
       });
+      if (open) h += bossNodeHtml(w);
       h += '</div></div>';
     });
     h += '<div style="text-align:center;padding:30px 0 10px">' + mascot(90, 'wow', 'hat_grad') + '<div class="mini">בסוף הדרך: 5 יחידות! 🎓</div></div>';
@@ -601,7 +611,7 @@
   /* ===================== challenges ===================== */
   function challengesHtml() {
     const s = S(); GM.ensureQuests();
-    let h = '<h2 class="title">⚡ אתגרים</h2>';
+    let h = '<h2 class="title">⚡ אתגרים</h2>' + wheelCardHtml();
     h += '<div class="card row"><span class="big-emoji">⚡</span><div class="grow"><h3 style="margin:0">ריצת בזק</h3><div class="mini">60 שניות · כמה שיותר תשובות נכונות<br>שיא: <b>' + s.stats.lightningBest + '</b></div></div><button class="btn small gold" data-a="lightning">יאללה!</button></div>';
     const mc = s.mistakes.length;
     h += '<div class="card row"><span class="big-emoji">💪</span><div class="grow"><h3 style="margin:0">חיזוק</h3><div class="mini">' + (mc ? 'תרגול על נושאים שטעית בהם (' + mc + ')' : 'אין טעויות לחזק — מעולה! 🎉') + '</div></div><button class="btn small" data-a="review" ' + (mc ? '' : 'disabled') + '>תרגול</button></div>';
@@ -632,6 +642,15 @@
     const s = S();
     let h = '<h2 class="title">🛒 חנות <span class="price" style="font-size:18px">💎 ' + s.gems + '</span></h2>';
     h += '<div class="card row">' + mascot(80, 'happy') + '<div class="grow mini">מרוויחים יהלומים משיעורים, משימות יומיות, הישגים ועליית רמה. אין פה שום דבר בכסף אמיתי!</div></div>';
+    const ev = GM.seasonEvent();
+    if (ev) {
+      GM.SKIN_INFO.filter((x) => x.event === ev.id).forEach((x) => {
+        const owned = s.owned.includes(x.id);
+        h += '<div class="card event-card"><div class="ev-head">' + ev.e + ' ' + ev.n + ' — לזמן מוגבל! <span class="ev-time">⏳ עוד ' + ev.daysLeft + ' ימים</span></div>' +
+          '<div class="row">' + mascot(90, 'happy', 'hat_none', x.id) + '<div class="grow"><b style="font-size:18px">' + x.n + '</b> ' + rarityTag(x.r) + '<div class="mini">' + x.d + '<br>נמכר רק בחורף — אחרי זה הוא נעלם מהחנות!</div></div></div>' +
+          (owned ? '<button class="in-bag" data-a="tab" data-v="bag">✔ בתיק — שלך לתמיד!</button>' : '<button class="btn" data-a="buyEvent" data-v="' + x.id + '" ' + (s.gems < x.price ? 'disabled' : '') + '>קנייה ב־' + x.price + '💎</button>') + '</div>';
+      });
+    }
     const sections = [['consumable', 'שדרוגים'], ['chest', '🎁 תיבות הפתעה'], ['skin', '🎨 האוסף שלי — סקינים לפאי'], ['streak', '🔥 סקינים של רצף'], ['hat', 'אביזרים לפאי'], ['theme', 'ערכות צבע']];
     sections.forEach(([kind, title]) => {
       h += '<h3>' + title + '</h3>';
@@ -833,6 +852,7 @@
         reps.map((r) => '<div style="border-bottom:2px solid var(--line);padding:8px 0;font-size:14px"><b>' + esc(r.skill) + '</b><div dir="auto">' + esc(r.q) + '</div><div class="mini">האפליקציה: <span dir="ltr">' + esc(r.app) + '</span> · אני: <span dir="ltr">' + esc(r.mine) + '</span></div></div>').join('') +
         '<div class="grid2" style="margin-top:10px"><button class="btn small ghost" data-a="copyReports">📋 העתקה</button><button class="btn small ghost" data-a="clearReports">🗑️ ניקוי</button></div></div>';
     }
+    h += certsCardHtml();
     h += '<div class="card"><h3>💾 גיבוי והעברה לאייפון</h3><p class="mini" style="line-height:1.6">ההתקדמות נשמרת על המכשיר הזה. כדי להעביר אותה למכשיר אחר: מעתיקים את קוד הגיבוי, ובמכשיר החדש לוחצים "שחזור" ומדביקים.</p>' +
       '<div class="grid2"><button class="btn small ghost" data-a="export">📤 קוד גיבוי</button><button class="btn small ghost" data-a="import">📥 שחזור</button></div></div>';
     h += '<div style="text-align:center;margin:20px 0"><button class="btn small ghost" style="color:var(--bad)" data-a="reset">איפוס כל ההתקדמות</button></div>';
@@ -860,6 +880,7 @@
   function startSession(kind, cfg) {
     session = Object.assign({ kind, queue: [], idx: 0, combo: 0, mistakes: 0, xp: 0, solved: 0, answered: 0, correct: 0, start: Date.now(), cur: null, input: '', fields: [], focus: 0, sel: null, locked: false, msg: '' }, cfg);
     session.total = session.queue.length;
+    session.freeHint = true;   // one free hint in every lesson
     // lessons & reviews continue the combo from the previous lesson (it only breaks on a mistake)
     const carried = (kind === 'lesson' || kind === 'review') ? (S().combo || 0) : 0;
     session.combo = carried;
@@ -915,6 +936,7 @@
   function progressPct() {
     const s = session;
     if (s.kind === 'placement') return (s.worldAsked / s.perWorld) * 100;
+    if (s.kind === 'boss') return (s.bossHit / GM.BOSS_HITS) * 100;
     return (s.solved / s.total) * 100;
   }
 
@@ -1020,17 +1042,152 @@
     return '<div class="hint-box"><div class="hint-head">💡 הרמזים של פאי</div><ol>' + list.slice(0, q._shown).map((x, i) => '<li class="' + (i === q._shown - 1 ? 'new' : '') + '">' + x + '</li>').join('') + '</ol>' +
       (q._shown >= list.length ? '<div class="mini hint-end">זה כל הרמזים — את הצעד האחרון תעשה לבד! 💪</div>' : '') + '</div>';
   }
+  function hintLabel() {
+    const s = session, free = (s && s.freeHint) || (S().freeHints || 0) > 0;
+    return '💡 רמז <small>' + (s && s.freeHint ? 'חינם!' : free ? 'חינם (' + S().freeHints + ')' : HINT_PRICE + ' 💎') + '</small>';
+  }
   function useHint() {
     const s = session; if (!s || !s.cur || s.locked) return;
     const q = s.cur, list = hintList(q);
     const say = (m) => { const f = document.querySelector('.lesson-foot'); if (!f) return; const old = f.querySelector('.toast-msg'); if (old) old.remove(); f.insertAdjacentHTML('afterbegin', '<div class="toast-msg">' + m + '</div>'); };
     if (q._shown >= list.length) return say('אין עוד רמזים לתרגיל הזה — אתה כבר יכול! 💪');
-    if (S().gems < HINT_PRICE) return say('צריך ' + HINT_PRICE + ' 💎 לרמז. יש לך ' + S().gems + ' 💎 — תרוויח עוד בשיעורים!');
-    S().gems -= HINT_PRICE; GM.save(); q._shown++;
+    if (s.freeHint) s.freeHint = false;                                     // the first hint of every lesson is free
+    else if ((S().freeHints || 0) > 0) S().freeHints--;                    // hints won on the lucky wheel
+    else if (S().gems < HINT_PRICE) return say('צריך ' + HINT_PRICE + ' 💎 לרמז. יש לך ' + S().gems + ' 💎 — תרוויח עוד בשיעורים!');
+    else S().gems -= HINT_PRICE;
+    GM.save(); q._shown++;
+    const hb = document.getElementById('hintBtn'); if (hb) hb.innerHTML = hintLabel();
     const a = document.getElementById('hintArea'); if (a) a.innerHTML = hintBoxHtml(q);
     const g = document.querySelector('.chip.gem'); if (g) g.textContent = '💎 ' + S().gems;
     const box = document.querySelector('.hint-box'); if (box) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     piBlip('!', true, false);
+  }
+
+  /* ===================== 🏅 printable certificate for a finished world ===================== */
+  const worldDone = (wid) => !!S().ach['w_' + wid];
+  function showCert(wid) {
+    const w = worldOf(wid); if (!w || !worldDone(wid)) return;
+    const s = S(), when = new Date(s.ach['w_' + wid]);
+    const date = when.getDate() + '.' + (when.getMonth() + 1) + '.' + when.getFullYear();
+    const boss = GM.bossBeaten(wid) ? '<div class="cert-boss">⚔️ וגם ניצח את הבוס ' + GM.BOSSES[wid][0] + ' ' + GM.BOSSES[wid][1] + '!</div>' : '';
+    const old = document.getElementById('cert'); if (old) old.remove();
+    const el = document.createElement('div'); el.id = 'cert';
+    el.innerHTML = '<div class="cert-page" style="--c:' + w.color + '"><div class="cert-in">' +
+      '<div class="cert-top">🏅 תעודת הצטיינות 🏅</div>' +
+      '<div class="cert-pi">' + mascot(110, 'star', 'hat_grad') + '</div>' +
+      '<div class="cert-line">מוענקת בגאווה ל</div><div class="cert-name">' + esc(s.name || 'מתמטיקאי/ת') + '</div>' +
+      '<div class="cert-line">על סיום כל הנושאים ב</div><div class="cert-world">' + w.emoji + ' ' + esc(w.name) + '</div><div class="cert-sub">' + esc(w.sub) + ' · ' + GM.skillsOf(wid).length + ' נושאים</div>' + boss +
+      '<div class="cert-foot"><div><b>' + date + '</b><small>תאריך</small></div><div class="cert-seal">π</div><div><b>פאי 🐥</b><small>המורה של מתמטיקוויסט</small></div></div>' +
+      '<div class="cert-brand">מתמטיקוויסט</div></div></div>' +
+      '<div class="cert-btns"><button class="btn gold" data-a="certPrint">🖨️ הדפסה</button><button class="btn ghost" data-a="certClose">סגירה</button></div>';
+    document.body.appendChild(el);
+    confetti(40);
+  }
+  function certsCardHtml() {
+    const done = MQ.WORLDS.filter((w) => worldDone(w.id));
+    return '<div class="card"><h3>🏅 התעודות שלי</h3>' + (done.length
+      ? '<div class="cert-list">' + done.map((w) => '<button class="cert-chip" style="--c:' + w.color + '" data-a="cert" data-v="' + w.id + '">' + w.emoji + ' ' + esc(w.name) + '</button>').join('') + '</div><p class="mini">לוחצים על תעודה כדי לראות ולהדפיס אותה 🖨️</p>'
+      : '<p class="mini">כשמסיימים את כל הנושאים בעולם (רמה 1 בכל נושא) מקבלים תעודה יפה עם השם שלך, שאפשר להדפיס! 🖨️</p>') + '</div>';
+  }
+
+  /* ===================== 🎡 daily lucky wheel ===================== */
+  function wheelSvg() {
+    const W = GM.WHEEL, n = W.length, R = 100;
+    let g = '';
+    W.forEach((p, i) => {
+      const a0 = (i / n) * 2 * Math.PI - Math.PI / 2, a1 = ((i + 1) / n) * 2 * Math.PI - Math.PI / 2, am = (a0 + a1) / 2;
+      g += '<path d="M0 0 L' + (R * Math.cos(a0)).toFixed(1) + ' ' + (R * Math.sin(a0)).toFixed(1) + ' A' + R + ' ' + R + ' 0 0 1 ' + (R * Math.cos(a1)).toFixed(1) + ' ' + (R * Math.sin(a1)).toFixed(1) + ' Z" fill="' + p.c + '" stroke="#fff" stroke-width="2"/>';
+      const tx = 64 * Math.cos(am), ty = 64 * Math.sin(am), rot = (am * 180) / Math.PI + 90;
+      g += '<text x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) + '" transform="rotate(' + rot.toFixed(1) + ' ' + tx.toFixed(1) + ' ' + ty.toFixed(1) + ')" text-anchor="middle" dominant-baseline="middle" font-size="11" font-weight="800" fill="#fff" style="paint-order:stroke" stroke="rgba(0,0,0,.25)" stroke-width="2">' + p.t + '</text>';
+    });
+    return '<svg viewBox="-108 -108 216 216" class="wheel-svg"><circle r="106" fill="#fff" stroke="#facc15" stroke-width="6"/><g id="wheelG">' + g + '</g><circle r="16" fill="#facc15" stroke="#fff" stroke-width="4"/><text y="5" text-anchor="middle" font-size="14" font-weight="800" fill="#7c2d12">π</text></svg>';
+  }
+  function wheelCardHtml() {
+    const ready = GM.wheelReady();
+    return '<div class="card row wheel-card"><span class="big-emoji wheel-emo' + (ready ? ' spin' : '') + '">🎡</span><div class="grow"><h3 style="margin:0">גלגל המזל היומי</h3><div class="mini">' +
+      (ready ? 'סיבוב אחד חינם כל יום: יהלומים, רמזים או תיבה!' : 'כבר סובבת היום — חוזרים מחר! 🌙') + (S().freeHints ? '<br>💡 רמזים חינם שמחכים לך: <b>' + S().freeHints + '</b>' : '') + '</div></div>' +
+      '<button class="btn small gold" data-a="wheel" ' + (ready ? '' : 'disabled') + '>סובבו!</button></div>';
+  }
+  function wheelFlow() {
+    if (!GM.wheelReady()) return;
+    const prevKey = keyHandler; keyHandler = () => {};
+    const el = document.createElement('div'); el.id = 'wheelOv'; el.className = 'co';
+    el.innerHTML = '<div class="gp-rays"></div><div class="co-box"><div class="co-title">🎡 גלגל המזל</div><div class="wheel-wrap"><div class="wheel-ptr">▼</div>' + wheelSvg() + '</div><div class="co-hint">מסתובב... 🤞</div></div>';
+    document.body.appendChild(el);
+    const res = GM.spinWheel(); const n = GM.WHEEL.length;
+    const g = el.querySelector('#wheelG');
+    // land the middle of the prize slice under the pointer (top)
+    const target = 360 * 6 - ((res.i + 0.5) / n) * 360 + (Math.random() - 0.5) * (300 / n);
+    requestAnimationFrame(() => { g.style.transition = 'transform 4s cubic-bezier(.15,.85,.2,1)'; g.style.transform = 'rotate(' + target + 'deg)'; });
+    const a = audio(); if (a) for (let i = 0; i < 24; i++) osc(a, 900 + (i % 2) * 200, a.currentTime + 0.05 + Math.pow(i / 24, 1.8) * 3.6, 0.04, 'square', 0.04);
+    const done = () => { el.remove(); keyHandler = prevKey; render(); };
+    setTimeout(() => {
+      const p = res.p;
+      let txt = p.k === 'gems' ? '+' + p.v + ' יהלומים! 💎' : p.k === 'hint' ? (p.v > 1 ? p.v + ' רמזים חינם! 💡💡' : 'רמז חינם! 💡') : 'תיבת הפתעה! 🎁';
+      el.querySelector('.co-hint').innerHTML = '<div class="co-name">' + txt + '</div>' + (p.k === 'hint' ? '<div class="co-sub">הרמזים מחכים לך בשיעורים</div>' : '') +
+        '<div class="co-btns">' + (p.k === 'chest' ? '<button class="btn gold" data-a="wheelChest">פתיחת התיבה! 🎁</button>' : '<button class="btn" data-a="wheelClose">יש! 🎉</button>') + '</div>';
+      sfx.win(); confetti(70);
+      if (p.k === 'gems') themeRush(20, 'down', ['💎', '✨']);
+      keyHandler = (e) => { if (e.key === 'Enter' || e.key === 'Escape') (p.k === 'chest' ? act.wheelChest : act.wheelClose)(); };
+    }, 4300);
+    act.wheelClose = done;
+    act.wheelChest = () => { el.remove(); keyHandler = prevKey; const ch = GM.CHESTS.find((c) => c.id === res.p.v); S().gems += ch.price; openChestFlow(ch.id); };
+  }
+
+  /* ===================== 👹 boss battle at the end of every world ===================== */
+  function bossNodeHtml(w) {
+    const [e, n] = GM.BOSSES[w.id] || ['👹', 'הבוס'];
+    const ready = GM.bossReady(w.id), beat = GM.bossBeaten(w.id);
+    return '<div class="boss-node ' + (ready ? '' : 'locked ') + (beat ? 'beat' : '') + '" style="--c:' + w.color + ';--cd:' + w.dark + '">' +
+      '<button class="boss-btn" data-a="' + (ready ? 'boss' : 'bossLocked') + '" data-v="' + w.id + '"><span class="boss-e">' + (ready ? e : '🔒') + '</span>' + (beat ? '<span class="boss-crown">👑</span>' : '') + '</button>' +
+      '<div class="node-label">' + (beat ? '⚔️ ניצחת את ' : '👹 בוס: ') + n + '</div></div>';
+  }
+  function bossPanelHtml(s) {
+    const [e, n] = GM.BOSSES[s.world];
+    const hp = GM.BOSS_HITS - s.bossHit;
+    return '<div class="boss-panel" id="bossPanel"><span class="bp-e" id="bossE">' + e + '</span><div class="grow"><div class="bp-name">' + n + '</div>' +
+      '<div class="bp-hp"><i style="width:' + (hp / GM.BOSS_HITS) * 100 + '%"></i><span>❤️ ' + hp + '/' + GM.BOSS_HITS + '</span></div>' +
+      '<div class="bp-me">הלבבות שלך: ' + '❤️'.repeat(s.hearts) + '🤍'.repeat(GM.BOSS_HEARTS - s.hearts) + '</div></div></div>';
+  }
+  function bossQuestions(wid, k) {
+    const sks = GM.skillsOf(wid), list = [];
+    for (let i = 0; i < k; i++) { const sk = rng.pick(sks); list.push({ skill: sk.id, d: Math.min(3, Math.max(2, MQ.diffForLevel(GM.sk(sk.id).lvl))) }); }
+    return genQuestions(list);
+  }
+  function startBoss(wid) {
+    closeSheet();
+    if (!GM.bossReady(wid)) return;
+    startSession('boss', { world: wid, bossHit: 0, hearts: GM.BOSS_HEARTS, queue: bossQuestions(wid, 14) });
+    const [e, n] = GM.BOSSES[wid];
+    setTimeout(() => banner(e + ' ' + n + ' הופיע!<small>10 תשובות נכונות ברצף מנצחות אותו. טעות = הוא מתרפא!</small>', 't1'), 200);
+  }
+  function bossAfterAnswer(ok) {
+    const s = session;
+    if (ok) s.bossHit++; else { s.bossHit = 0; s.hearts--; }
+    const p = document.getElementById('bossPanel'); if (p) p.outerHTML = bossPanelHtml(s);
+    const be = document.getElementById('bossE'); if (be) { be.classList.add(ok ? 'hit' : 'laugh'); }
+  }
+  function bossEnd() {
+    const s = session; const wid = s.world; const [e, n] = GM.BOSSES[wid];
+    const won = s.bossHit >= GM.BOSS_HITS;
+    session = null;
+    let h = '<div class="screen"><div class="end">';
+    if (won) {
+      const r = GM.bossWin(wid);
+      const ach = GM.checkAch ? GM.checkAch() : [];
+      h += '<div class="boss-defeat"><span class="bd-boss">' + e + '</span><span class="bd-pi">' + mascot(120, 'star') + '</span></div>' +
+        '<h1>ניצחת את ' + n + '! ⚔️</h1>' +
+        (r.first ? '<p style="font-size:18px">פרס מיוחד על הניצחון הראשון!</p>' : '<p>ניצחת אותו שוב — אלוף!</p>') +
+        '<div class="reward-line">💎 +' + r.gems + ' יהלומים</div>' + (r.first ? '<div class="reward-line" style="animation-delay:.2s">👑 כתר ניצחון על המסלול</div>' : '') +
+        (worldDone(wid) ? '<div class="reward-line" style="animation-delay:.35s">🏅 התעודה שלך עודכנה! <button class="btn small gold" data-a="cert" data-v="' + wid + '">לתעודה</button></div>' : '') + eventsHtml(ach);
+      sfx.win(); confetti(150); fireworks(5);
+    } else {
+      h += '<div style="font-size:100px">' + e + '</div><h1>' + n + ' ניצח הפעם 😅</h1><p>הגעת עד ' + (s.bestHit || 0) + ' תשובות ברצף. תתאמן עוד קצת בנושאים — ונסה שוב!</p>';
+      sfx.bad();
+    }
+    h += '<button class="btn" data-a="home">למסלול</button><div style="height:8px"></div><button class="btn ghost" data-a="bossAgain" data-v="' + wid + '">⚔️ עוד קרב</button></div></div>';
+    app.innerHTML = h;
+    keyHandler = (ev) => { if (ev.key === 'Enter') act.home(); };
   }
 
   function renderLesson() {
@@ -1040,16 +1197,18 @@
     let tag = skill.icon + ' ' + skill.name;
     if (s.kind === 'placement') tag = '📝 מבחן מיקום · ' + MQ.WORLDS[s.worldIdx].name;
     if (s.kind === 'jump') tag = '🚀 מבחן קפיצה · ' + skill.name;
+    if (s.kind === 'boss') tag = '⚔️ קרב בוס · ' + skill.name;
     let h = '<div class="screen" id="lessonScreen"><div class="lesson-top"><button class="x" data-a="quit">✕</button><div class="bar green"><i style="width:' + progressPct() + '%"></i></div>' +
       '<button class="sc-btn" data-a="scratch" title="טיוטה">✏️</button>' +
       '<div class="combo ' + (s.combo >= 3 ? '' : '') + '" id="comboEl">' + (s.combo >= 2 ? '🔥 ' + s.combo + (mult > 1 ? '<span class="mult">x' + mult + ' XP</span>' : '') : '') + '</div></div>';
     h += '<div class="qbox"><div class="qtag ' + (q.isRetry ? 'retry' : '') + '">' + (q.isRetry ? '🔁 תרגיל חוזר · ' : '') + tag + '</div>';
+    if (s.kind === 'boss') h += bossPanelHtml(s);
     h += piQuestionHtml(q);
     h += '<div id="hintArea">' + hintBoxHtml(q) + '</div>';
     h += answerArea();
-    const canHint = s.kind !== 'placement' && s.kind !== 'jump';
+    const canHint = s.kind !== 'placement' && s.kind !== 'jump' && s.kind !== 'boss';
     h += '</div><div class="lesson-foot">' + (s.msg ? '<div class="toast-msg">' + s.msg + '</div>' : '') +
-      '<div class="foot-row">' + (canHint ? '<button class="btn hint-btn" id="hintBtn" data-a="hint">💡 רמז <small>' + HINT_PRICE + ' 💎</small></button>' : '') +
+      '<div class="foot-row">' + (canHint ? '<button class="btn hint-btn" id="hintBtn" data-a="hint">' + hintLabel() + '</button>' : '') +
       '<button class="btn ok grow" id="checkBtn" data-a="check" ' + (hasInput() ? '' : 'disabled') + '>בדיקה</button></div></div></div>';
     app.innerHTML = h;
     keyHandler = lessonKeys;
@@ -1154,7 +1313,7 @@
     s.lastInput = v.type === 'choice' ? plain(v.choices[s.sel]) : v.type === 'num' ? s.input.replace(/-/g, '−') : s.fields.join(' , ').replace(/-/g, '−');
     if (r.retry) { s.msg = r.msg; const f = document.querySelector('.lesson-foot'); if (f) { const old = f.querySelector('.toast-msg'); if (old) old.remove(); f.insertAdjacentHTML('afterbegin', '<div class="toast-msg">' + r.msg + '</div>'); } return; }
     s.locked = true; s.answered++;
-    const isTest = s.kind === 'placement' || s.kind === 'jump';
+    const isTest = s.kind === 'placement' || s.kind === 'jump' || s.kind === 'boss';
     let xpGain = 0; const events = [];
     if (r.ok) {
       s.correct++; s.combo++;
@@ -1172,6 +1331,7 @@
       sfx.bad();
     }
     if (s.kind === 'placement') { s.worldAsked++; if (r.ok) s.worldCorrect++; }
+    if (s.kind === 'boss') { bossAfterAnswer(r.ok); s.bestHit = Math.max(s.bestHit || 0, s.bossHit); }
     if (carriesCombo(s)) S().combo = s.combo;
     GM.save();
     // mark choices
@@ -1271,6 +1431,10 @@
     const s = session; if (!s) return;
     // in-lesson level/quest popups are shown at the end
     if (s.kind === 'placement' && s.worldAsked >= s.perWorld) return placementStep();
+    if (s.kind === 'boss') {
+      if (s.bossHit >= GM.BOSS_HITS || s.hearts <= 0) return bossEnd();
+      if (s.idx + 2 >= s.queue.length) s.queue = s.queue.concat(bossQuestions(s.world, 8));
+    }
     s.idx++;
     nextQuestion();
   }
@@ -1306,7 +1470,8 @@
       const st = 'style="animation-delay:' + (0.3 + i * 0.15) + 's"';
       if (e.type === 'quest') return '<div class="reward-line" ' + st + '>🎯 משימה הושלמה: ' + e.text + ' <span class="price">+' + e.gems + '💎</span></div>';
       if (e.type === 'chest') return '<div class="reward-line" ' + st + '>🎁 תיבת האוצר היומית נפתחה! <span class="price">+' + e.gems + '💎</span></div>';
-      if (e.type === 'ach') return '<div class="reward-line" ' + st + '>🏆 הישג חדש: ' + e.a.e + ' ' + e.a.n + ' <span class="price">+' + e.a.g + '💎</span></div>';
+      if (e.type === 'ach') return '<div class="reward-line" ' + st + '>🏆 הישג חדש: ' + e.a.e + ' ' + e.a.n + ' <span class="price">+' + e.a.g + '💎</span>' +
+        (/^w_/.test(e.a.id) ? ' <button class="btn small gold" data-a="cert" data-v="' + e.a.id.slice(2) + '">🏅 התעודה שלי</button>' : '') + '</div>';
       if (e.type === 'skinUnlock') { const si = GM.skinInfo(e.skin); return '<div class="reward-line" ' + st + '>🔥 רצף מטורף! פתחת את <b>' + si.n + '</b> — לך לחנות ללבוש אותו!</div>'; }
       if (e.type === 'goal') return '<div class="reward-line" ' + st + '>🎯 היעד היומי הושלם! <span class="price">+' + e.gems + '💎</span></div>';
       if (e.type === 'level') return '<div class="reward-line" ' + st + '>🎖️ עלית לרמה ' + e.level + '! <span class="price">+20💎</span></div>';
@@ -1317,6 +1482,7 @@
   function endSession() {
     const s = session;
     if (s.kind === 'placement') return finishPlacement();
+    if (s.kind === 'boss') return bossEnd();
     const secs = Math.round((Date.now() - s.start) / 1000);
     const acc = Math.round((s.correct / Math.max(1, s.answered)) * 100);
     let res, title, extra = '';
@@ -1518,6 +1684,22 @@
     slot(v) { session.focus = +v; refreshAnswer(); },
     check() { doCheck(); },
     hint() { useHint(); },
+    buyEvent(v) {
+      const err = GM.buyEventSkin(v);
+      if (err) { sheet('<h3>' + err + '</h3><button class="btn" data-a="closeSheet">אוקיי</button>', true); return; }
+      sfx.win(); confetti(80); themeRush(26, 'down', ['❄️', '✨', '❄️']);
+      sheet('<div style="text-align:center">' + mascot(130, 'star', 'hat_none', v) + '<h2>' + GM.skinInfo(v).n + ' שלך! ❄️</h2><p class="mini">הוא נשאר אצלך לתמיד, גם אחרי שהחורף נגמר.</p>' +
+        '<button class="btn gold" data-a="chestWear" data-v="' + v + '">לבוש עכשיו! 😎</button><div style="height:8px"></div><button class="btn ghost" data-a="closeSheetRender">סגירה</button></div>', true);
+      act.chestWear = (id) => { S().skin = id; GM.save(); closeSheet(); render(); };
+    },
+    closeSheetRender() { closeSheet(); render(); },
+    cert(v) { showCert(v); },
+    certClose() { const c = document.getElementById('cert'); if (c) c.remove(); },
+    certPrint() { window.print(); },
+    wheel() { wheelFlow(); },
+    boss(v) { startBoss(v); },
+    bossLocked(v) { const [e, n] = GM.BOSSES[v]; sheet('<div style="text-align:center"><div style="font-size:70px">' + e + '</div><h3>' + n + ' מחכה לך...</h3><p>כדי להילחם בבוס צריך לסיים את כל הנושאים בעולם הזה (לפחות רמה 1 בכל נושא).</p><button class="btn" data-a="closeSheet">הבנתי! 💪</button></div>', true); },
+    bossAgain(v) { startBoss(v); },
     cont() { cont(); },
     quit() {
       const s = session;

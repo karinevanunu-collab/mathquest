@@ -179,7 +179,8 @@
     common: { n: 'רגיל', c: '#64748b' }, rare: { n: 'נדיר', c: '#2563eb' },
     epic: { n: 'אפי', c: '#9333ea' }, legendary: { n: 'אגדי', c: '#ea580c' }, mythic: { n: 'מיתי', c: '#ca8a04' },
     creator: { n: 'יוצר', c: 'linear-gradient(90deg,#16a34a,#0ea5e9,#a855f7)' },
-    family: { n: 'משפחת היוצר', c: 'linear-gradient(90deg,#ef4444,#f59e0b,#2563eb)' }
+    family: { n: 'משפחת היוצר', c: 'linear-gradient(90deg,#ef4444,#f59e0b,#2563eb)' },
+    event: { n: 'אירוע חורף', c: 'linear-gradient(90deg,#38bdf8,#6366f1)' }
   };
   /* secret skins: never in chests, never shown to anyone who doesn't own them.
      Only a hash of the code is kept here (FNV-1a of the code in capitals, no spaces). */
@@ -213,8 +214,55 @@
     { id: 'skin_gold', n: 'פאי זהב', d: 'זהב טהור עם ברק — הכי נדיר! ✨', r: 'mythic', streak: 100 },
     // secret: only with the creator's code (see SECRET_CODES)
     { id: 'skin_creator', n: 'פאי היוצר', d: 'המתכנת שבנה את המשחק 💻', r: 'creator', secret: true },
-    { id: 'skin_hero', n: 'פאי גיבור-על', d: 'האחים של היוצר 🦸', r: 'family', secret: true }
+    { id: 'skin_hero', n: 'פאי גיבור-על', d: 'האחים של היוצר 🦸', r: 'family', secret: true },
+    // season events: sold in the shop only during their season (never in chests)
+    { id: 'skin_snow', n: 'פאי שלגיה', d: 'כובע צמר, צעיף ופתיתי שלג ❄️', r: 'event', secret: true, event: 'winter', price: 400 }
   ];
+  // which season event is on right now (winter = December–February)
+  function seasonEvent(d) {
+    d = d || new Date(); const m = d.getMonth();
+    if (m === 11 || m <= 1) { const end = new Date(m === 11 ? d.getFullYear() + 1 : d.getFullYear(), 2, 1); return { id: 'winter', e: '❄️', n: 'אירוע החורף', end, daysLeft: Math.ceil((end - d) / 86400000) }; }
+    return null;
+  }
+  function buyEventSkin(id) {
+    const x = SKIN_INFO.find((k) => k.id === id); const ev = seasonEvent();
+    if (!x || !x.event || !ev || ev.id !== x.event) return 'האירוע הסתיים 😢';
+    if (S.owned.includes(id)) return 'כבר יש לך אותו 🎒';
+    if (S.gems < x.price) return 'אין מספיק יהלומים 💎';
+    S.gems -= x.price; S.owned.push(id); save(); return null;
+  }
+  /* 🎡 daily lucky wheel */
+  const WHEEL = [
+    { k: 'gems', v: 20, t: '20 💎', c: '#38bdf8' }, { k: 'hint', v: 1, t: '💡 רמז', c: '#facc15' },
+    { k: 'gems', v: 50, t: '50 💎', c: '#a78bfa' }, { k: 'chest', v: 'chest_wood', t: '🎁 תיבה', c: '#fb923c' },
+    { k: 'gems', v: 30, t: '30 💎', c: '#34d399' }, { k: 'hint', v: 2, t: '💡💡 2 רמזים', c: '#f472b6' },
+    { k: 'gems', v: 100, t: '100 💎', c: '#f43f5e' }, { k: 'gems', v: 40, t: '40 💎', c: '#60a5fa' }
+  ];
+  const wheelReady = () => S.wheelDay !== today();
+  function spinWheel(rand) {
+    if (!wheelReady()) return null;
+    const i = Math.floor((rand || Math.random)() * WHEEL.length), p = WHEEL[i];
+    S.wheelDay = today();
+    if (p.k === 'gems') S.gems += p.v;
+    if (p.k === 'hint') S.freeHints = (S.freeHints || 0) + p.v;
+    save(); return { i, p };
+  }
+  /* 👹 a boss at the end of every world */
+  const BOSSES = {
+    w1: ['🐛', 'תולעת הספירה'], w2: ['🦎', 'לטאת המספרים'], w3: ['🐊', 'תנין הכפל'], w4: ['🦖', 'דינו השברים'],
+    w5: ['👾', 'חייזר החשבון'], w6: ['🤖', 'רובוט האחוזים'], w7: ['👻', 'רוח המינוס'], w8: ['🦑', 'תמנון המשוואות'],
+    w9: ['🐉', 'דרקון הריבועים'], w10: ['🧙', 'מכשף הפונקציות'], w11: ['🦂', 'עקרב הגבולות'], w12: ['🌋', 'הר הגעש של החדו״א']
+  };
+  const BOSS_HITS = 10, BOSS_HEARTS = 3, BOSS_PRIZE = 300, BOSS_AGAIN = 50;
+  const bossReady = (w) => skillsOf(w).every((s) => sk(s.id).lvl >= 1);
+  const bossBeaten = (w) => !!(S.bosses && S.bosses[w]);
+  function bossWin(w) {
+    S.bosses = S.bosses || {};
+    const first = !S.bosses[w];
+    if (first) S.bosses[w] = Date.now();
+    const g = first ? BOSS_PRIZE : BOSS_AGAIN; S.gems += g; save();
+    return { first, gems: g };
+  }
   const skinInfo = (id) => SKIN_INFO.find((x) => x.id === id);
   // gems = chance of a gem prize; odds = chance of each rarity when a skin comes out
   const CHESTS = [
@@ -403,6 +451,7 @@
     get S() { return S; }, save, today, dayDiff, playerLevel, lvlStart, sk, skillsOf, worldUnlocked, skillUnlocked, worldProgress, currentSkill, setStartWorld, statsPing, statsNewPlayer, track,
     refreshStreak, ensureQuests, questInfo, ACH, SHOP, buy, boostOn, multFor, addXp, todayXp, recordAnswer, finishLesson, finishLightning,
     applyPlacement, exportCode, importCode, reset, checkAch, MAX_LVL, LESSONS_PER_LVL, LESSON_LEN, GOAL_GEMS,
-    RARITY, SKIN_INFO, skinInfo, CHESTS, openChest, redeemCode, codeHash
+    RARITY, SKIN_INFO, skinInfo, CHESTS, openChest, redeemCode, codeHash,
+    seasonEvent, buyEventSkin, WHEEL, wheelReady, spinWheel, BOSSES, BOSS_HITS, BOSS_HEARTS, BOSS_PRIZE, BOSS_AGAIN, bossReady, bossBeaten, bossWin
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
