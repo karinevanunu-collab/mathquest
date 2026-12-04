@@ -179,7 +179,7 @@
   };
   /* secret skins: never in chests, never shown to anyone who doesn't own them.
      Only a hash of the code is kept here (FNV-1a of the code in capitals, no spaces). */
-  const SECRET_CODES = { d3293b78: 'skin_creator', '624d551e': 'skin_hero' };
+  const SECRET_CODES = { d3293b78: 'skin_creator', '624d551e': 'skin_hero', bb452332: 'skin_hero', f3c4b7ad: 'skin_hero' };
   function codeHash(str) {
     let h = 0x811c9dc5;
     for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
