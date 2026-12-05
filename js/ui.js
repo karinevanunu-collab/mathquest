@@ -640,6 +640,7 @@
           '<div class="node-label">' + sk.name + '</div></div>';
       });
       if (open) h += bossNodeHtml(w);
+      if (open) { const P = pieInfo(w.id), full = P.done >= P.n; h += '<button class="pie-mini' + (full ? ' full' : '') + (full && !(s.pies || {})[w.id] ? ' new' : '') + '" data-a="pie" data-v="' + w.id + '">' + pieSvg(P.n, P.done, 54) + '<span>' + (full ? (((s.pies || {})[w.id]) ? '🥧 סוד π' : '🤫 סוד חדש!') : P.done + '/' + P.n) + '</span></button>'; }
       h += '</div></div>';
     });
     h += '<div style="text-align:center;padding:30px 0 10px">' + mascot(90, 'wow', 'hat_grad') + '<div class="mini">בסוף הדרך: 5 יחידות! 🎓</div></div>';
@@ -1288,6 +1289,77 @@
       '<div class="cert-btns"><button class="btn gold" data-a="certPrint">🖨️ הדפסה</button><button class="btn ghost" data-a="reportClose">סגירה</button></div>';
     const old = document.getElementById('cert'); if (old) old.remove();
     document.body.appendChild(el);
+  }
+
+  /* ===================== 🥧 the world's apple pie: a slice for every topic started, a π secret when it's full ===================== */
+  const PI_SECRETS = {
+    w1: ['🥧 מה זה π?', 'היי! קוראים לי פאי, כמו המספר π! רוצה לדעת מה הוא? 🤫', 'קח כל עיגול שבעולם: מטבע, צלחת, או גלגל של אוטובוס.', 'תמדוד את המסגרת שמסביב (היקף), ותחלק ברוחב שעובר דרך האמצע (קוטר).', 'תמיד, אבל תמיד, יוצא בערך 3.14. זה π! 🎉'],
+    w2: ['♾️ מספר שלא נגמר', 'סוד חדש! π הוא לא סתם 3.14...', 'הוא ממשיך: 3.14159265358979... והספרות אחרי הנקודה לא נגמרות אף פעם!', 'והן גם לא חוזרות על עצמן בתבנית קבועה. מספר מסתורי! 🕵️'],
+    w3: ['🧵 ניסוי בבית', 'בוא נעשה ניסוי! קח חוט וכוס עגולה.', 'תעטוף את הכוס בחוט פעם אחת מסביב, ותסמן איפה החוט נפגש.', 'עכשיו תמדוד את החוט מול הרוחב של הכוס: הוא יוצא קצת יותר מפי 3. זה π בידיים שלך! ✋'],
+    w4: ['🎂 יום π', 'ידעת שיש ל־π יום הולדת?', 'ב־14 במרץ! באמריקה כותבים את התאריך 3/14, בדיוק כמו 3.14.', 'אנשים בכל העולם חוגגים בעוגות פאי 🥧, וזה גם יום ההולדת של אלברט איינשטיין!'],
+    w5: ['🏛️ מאיפה השם?', 'למה קוראים לי π?', 'π היא אות באלפבית היווני. ככה כותבים שם את האות פ.', 'בחרו בה כי במילה היוונית להיקף, "פֶּרִימֶטֶר", האות הראשונה היא פ. היקף ← π! 🔤'],
+    w6: ['📐 הגאון ארכימדס', 'לפני יותר מ־2,200 שנה חי ביוון מתמטיקאי גאון בשם ארכימדס.', 'הוא צייר בתוך עיגול צורה עם 96 צלעות, ועוד אחת כזאת מסביב לעיגול.', 'ככה הוא גילה ש־π נמצא בין 3.140 ל־3.143. בלי מחשב ובלי מחשבון! 🤯'],
+    w7: ['🍕 π כשבר', 'רוצה טריק? השבר 22/7 שווה 3.1428..., כמעט π!', 'ויש אחד עוד יותר מדויק: 355/113 = 3.1415929...', 'אבל שבר מדויק ל־π לא קיים בכלל. אף שבר לא יוצא בדיוק π! 😮'],
+    w8: ['⭕ הנוסחאות של π', 'עכשיו אתה כבר גדול, אז הנה הנוסחאות!', 'היקף של עיגול = π × קוטר.', 'שטח של עיגול = π × רדיוס × רדיוס.', 'פיצה ברדיוס 10 ס״מ? השטח שלה בערך 3.14 × 10 × 10 = 314 סמ״ר של פיצה! 🍕'],
+    w9: ['💻 מחשבים מול π', 'מחשבי־על חישבו את π עד יותר מ־100 טריליון ספרות!', 'אבל הנה סוד: נאס״א משתמשת רק ב־15 ספרות אחרי הנקודה כדי לשלוח חלליות בין הכוכבים 🚀', 'כי גם ככה זה כבר מדויק מספיק בשביל כל מערכת השמש!'],
+    w10: ['🧠 אלופי הזיכרון', 'יש אנשים שמשננים את הספרות של π בעל־פה!', 'שיא העולם הרשמי: 70,000 ספרות! לקח לו כמעט 10 שעות להגיד את כולן.', 'נסה אתה: 3.14159. אם תזכור את זה, אתה כבר יודע 6 ספרות של π! 🏅'],
+    w11: ['📍 מחטים על הרצפה', 'רוצה לפגוש את π במקום הכי מוזר?', 'מציירים פסים על הרצפה וזורקים עליה הרבה מחטים (או גפרורים) באקראי.', 'סופרים כמה נפלו על קו... ומהחשבון הזה יוצא π! גם במזל מסתתר π 🎲'],
+    w12: ['👑 הסוד האחרון', 'וואו, הגעת לסוד האחרון! 🎉', 'בשנת 1761 הוכיח מתמטיקאי בשם למברט ש־π הוא מספר "אי־רציונלי".', 'זאת אומרת שאי אפשר לכתוב אותו בדיוק כשבר, ולכן הספרות שלו ממשיכות לנצח.', 'עכשיו אתה יודע את כל הסודות שלי. אתה אלוף π אמיתי! 🥧👑']
+  };
+  function pieInfo(wid) {
+    const sks = GM.skillsOf(wid);
+    return { sks, n: sks.length, done: sks.filter((x) => GM.sk(x.id).lvl >= 1).length };
+  }
+  // an apple pie cut into n slices; `done` slices are baked, slice `fresh` pops in
+  function pieSvg(n, done, size, fresh) {
+    const r = 44, c = 50;
+    let h = '<svg class="pie-svg" viewBox="0 0 100 100" width="' + size + '" height="' + size + '">' +
+      '<defs><radialGradient id="pieFill" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#f7c873"/><stop offset=".7" stop-color="#e9a443"/><stop offset="1" stop-color="#c97c22"/></radialGradient>' +
+      '<pattern id="pieLat" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="url(#pieFill)"/><rect width="3" height="9" fill="#f9dc9a" opacity=".85"/></pattern></defs>' +
+      '<circle cx="50" cy="50" r="48" fill="#e5e7eb" stroke="#cbd5e1" stroke-width="2"/><circle cx="50" cy="50" r="' + r + '" fill="#f8fafc" stroke="#d1d5db" stroke-dasharray="3 3"/>';
+    for (let i = 0; i < n; i++) {
+      const a0 = (i / n) * 2 * Math.PI - Math.PI / 2, a1 = ((i + 1) / n) * 2 * Math.PI - Math.PI / 2;
+      const p = (a) => (c + r * Math.cos(a)).toFixed(2) + ' ' + (c + r * Math.sin(a)).toFixed(2);
+      const d = n === 1 ? 'M50 6 A44 44 0 1 1 49.99 6 Z' : 'M50 50 L' + p(a0) + ' A' + r + ' ' + r + ' 0 0 1 ' + p(a1) + ' Z';
+      if (i < done) h += '<path class="slice' + (i === fresh ? ' fresh' : '') + '" d="' + d + '" fill="url(#pieLat)" stroke="#a8641a" stroke-width="1.4" style="--i:' + i + '"/>';
+      else h += '<path d="' + d + '" fill="none" stroke="#d1d5db" stroke-width="1"/>';
+    }
+    if (done >= n) h += '<circle cx="50" cy="50" r="46" fill="none" stroke="#b86b1b" stroke-width="4" stroke-dasharray="5 3"/><text x="50" y="58" text-anchor="middle" font-size="22" font-weight="800" fill="#7c2d12" font-family="serif">π</text>';
+    return h + '</svg>';
+  }
+  function pieCardHtml(wid, fresh) {
+    const w = worldOf(wid), P = pieInfo(wid), full = P.done >= P.n;
+    const seen = (S().pies || {})[wid];
+    return '<div class="pie-card' + (full ? ' full' : '') + '"><div class="pie-wrap' + (full ? ' done' : '') + '">' + pieSvg(P.n, P.done, 96, fresh) + '</div><div class="grow"><b>🥧 עוגת הפאי של ' + esc(w.name) + '</b><div class="mini">' +
+      (full ? (seen ? 'העוגה מלאה! אפשר לשמוע שוב את הסוד' : 'העוגה מלאה! פאי רוצה לספר לך סוד 🤫') : P.done + ' מתוך ' + P.n + ' פרוסות · כל נושא חדש שמתחילים = פרוסה חדשה') + '</div>' +
+      (full ? '<button class="btn small gold" data-a="piSecret" data-v="' + wid + '" style="margin-top:6px">' + (seen ? '🔁 הסוד של פאי' : '🤫 לשמוע את הסוד!') + '</button>' : '') + '</div></div>';
+  }
+  function pieSheet(wid) {
+    const P = pieInfo(wid);
+    sheet('<div class="pie-sheet">' + pieCardHtml(wid) + '<div class="pie-list">' + P.sks.map((x) => '<div class="' + (GM.sk(x.id).lvl >= 1 ? 'on' : '') + '">' + (GM.sk(x.id).lvl >= 1 ? '🥧' : '⬜') + ' ' + x.icon + ' ' + esc(x.name) + '</div>').join('') + '</div><button class="btn ghost" data-a="closeSheet">סגירה</button></div>', true);
+  }
+  // Pi tells the world's secret: bubble after bubble, written with his chirps
+  let secretState = null;
+  function piSecret(wid) {
+    closeSheet();
+    const lines = PI_SECRETS[wid]; if (!lines) return;
+    S().pies = S().pies || {}; S().pies[wid] = true; GM.save();
+    secretState = { wid, i: 1, lines };
+    const old = document.getElementById('piSecretOv'); if (old) old.remove();
+    const el = document.createElement('div'); el.id = 'piSecretOv';
+    document.body.appendChild(el);
+    secretStep();
+    confetti(60); sfx.win();
+  }
+  function secretStep() {
+    const st = secretState, el = document.getElementById('piSecretOv'); if (!st || !el) return;
+    const last = st.i >= st.lines.length - 1, P = pieInfo(st.wid);
+    el.innerHTML = '<div class="ps-card"><div class="ps-title">' + st.lines[0] + '</div><div class="ps-pie">' + pieSvg(P.n, P.done, 84) + '</div>' +
+      '<div class="pi-q ps-q"><div class="pi-talker" data-a="say" title="פאי יגיד שוב"><span class="pt-closed">' + mascot(70, 'happy') + '</span><span class="pt-open">' + mascot(70, 'wow') + '</span></div>' +
+      '<div class="pi-bubble" data-a="talkSkip"><div class="qtext">' + st.lines[st.i] + '</div></div></div>' +
+      '<div class="ps-dots">' + st.lines.slice(1).map((x, i) => '<i class="' + (i + 1 === st.i ? 'on' : '') + '"></i>').join('') + '</div>' +
+      '<button class="btn ' + (last ? 'gold' : '') + '" data-a="secretNext">' + (last ? 'וואו! סיימתי 🤩' : 'עוד ←') + '</button></div>';
+    piTalk(false);
   }
 
   /* ===================== 📝 exam prep: pick topics → practice → mock exam with a grade ===================== */
@@ -2036,6 +2108,13 @@
       '<div class="s" style="border-color:var(--gem);animation-delay:.24s"><div class="h" style="background:var(--gem)">זמן</div><div class="v">⏱️ ' + Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') + '</div></div></div>';
     h += '<div class="reward-line">💎 +' + res.gems + ' יהלומים' + (res.perfect ? ' (כולל בונוס שיעור מושלם!)' : '') + '</div>';
     if (res.levelUp) { const sk = MQ.skillById[s.skillId]; h += '<div class="reward-line" style="animation-delay:.2s">' + (res.levelUp === GM.MAX_LVL ? '👑 רמת זהב בנושא: ' + sk.name + '!' : '⭐ עלית לרמה ' + res.levelUp + ' בנושא: ' + sk.name + '!') + '</div>'; }
+    let pieNow = null;
+    if (s.kind === 'lesson' && s.skillId) {
+      const wid = MQ.skillById[s.skillId].world, P = pieInfo(wid), fresh = res.levelUp === 1 ? P.done - 1 : -1;
+      if (fresh >= 0) h += '<div class="reward-line" style="animation-delay:.25s">🥧 פרוסה חדשה בעוגת הפאי!</div>';
+      h += pieCardHtml(wid, fresh);
+      if (fresh >= 0 && P.done >= P.n && !(S().pies || {})[wid]) pieNow = wid;
+    }
     if (carriesCombo(s) && s.combo >= 2) h += '<div class="reward-line" style="animation-delay:.3s;color:var(--fire)">🔥 הקומבו שלך x' + s.combo + ' ממשיך לשיעור הבא — אל תשבור אותו!</div>';
     h += eventsHtml((s.pendingEvents || []).concat(res.events));
     h += '<button class="btn" data-a="' + (res.newDay ? 'streakShow' : 'home') + '">המשך</button></div></div>';
@@ -2046,6 +2125,7 @@
     if (res.perfect) setTimeout(danceTune, 500);
     keyHandler = (e) => { if (e.key === 'Enter') (res.newDay ? act.streakShow : act.home)(); };
     const g = allEv.find((e) => e.type === 'goal'); if (g) setTimeout(() => goalParty(g), 700);
+    else if (pieNow) setTimeout(() => { if (document.querySelector('.end .pie-card')) piSecret(pieNow); }, 2200);
   }
 
   function streakScreen() {
@@ -2239,6 +2319,14 @@
     puzzle() { puzzleSheet(); },
     puzzleOk() { puzzleCheck(); },
     weekReport() { showReport(); },
+    pie(v) { pieSheet(v); },
+    piSecret(v) { piSecret(v); },
+    secretNext() {
+      finishTalk();
+      const st = secretState; if (!st) return;
+      if (st.i >= st.lines.length - 1) { secretState = null; const el = document.getElementById('piSecretOv'); if (el) el.remove(); if (!session && app.querySelector('.world')) render(); return; }
+      st.i++; secretStep();
+    },
     exam() { if (examState().skills.length) examMenu(); else examPick(); },
     examHome() { act.tab('challenges'); },
     examSk(v) { const E = examState(), i = E.skills.indexOf(v); if (i >= 0) E.skills.splice(i, 1); else E.skills.push(v); GM.save(); sfx.tap(); examPick(); },

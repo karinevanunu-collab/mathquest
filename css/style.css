@@ -838,3 +838,33 @@ body.theme-dark .pt-tip { background: #422006; border-color: #a16207; color: #fe
 .eq-a { font-size: 14px; margin-top: 6px; }
 .eq details { margin-top: 4px; }
 @media print { #cert .exam-print .card { border: 1px solid #ddd; box-shadow: none; } #cert .eq { break-inside: avoid; } }
+
+/* ===== 🥧 world apple pie + Pi's secrets ===== */
+.pie-card { display: flex; align-items: center; gap: 12px; text-align: right; background: #fff7ed; border: 2px solid #fed7aa; border-radius: var(--radius); padding: 10px 12px; margin: 12px 0; }
+.pie-card.full { background: linear-gradient(135deg, #fff7ed, #fef3c7); border-color: var(--gold); }
+.pie-card b { font-size: 16px; }
+.pie-wrap { flex: none; }
+.pie-wrap.done .pie-svg { animation: pieGlow 1.6s ease-in-out infinite; }
+.pie-svg .slice { transform-box: view-box; transform-origin: 50px 50px; }
+.pie-svg .slice.fresh { animation: sliceIn .9s cubic-bezier(.3,1.6,.5,1) .5s both; }
+@keyframes sliceIn { 0% { transform: scale(0) rotate(-40deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes pieGlow { 50% { filter: drop-shadow(0 0 8px #fbbf24); transform: rotate(4deg); } }
+.pie-mini { display: flex; align-items: center; gap: 8px; margin: 10px auto 4px; background: var(--card); border: 2px solid #fed7aa; border-radius: 999px; padding: 4px 14px 4px 6px; font: 800 14px var(--font); color: #9a3412; cursor: pointer; box-shadow: 0 3px 0 #fed7aa; }
+.pie-mini.full { border-color: var(--gold); box-shadow: 0 3px 0 var(--gold-d); }
+.pie-mini.new { animation: pieBounce 1.2s ease-in-out infinite; }
+@keyframes pieBounce { 50% { transform: translateY(-5px) scale(1.05); } }
+.pie-sheet .pie-card { margin-top: 0; }
+.pie-list { display: grid; gap: 6px; margin: 8px 0 14px; }
+.pie-list div { background: var(--bg2); border-radius: 10px; padding: 7px 10px; font-weight: 600; color: var(--muted); }
+.pie-list div.on { background: #fff7ed; color: #9a3412; }
+#piSecretOv { position: fixed; inset: 0; z-index: 90; background: rgba(30,16,60,.55); display: flex; align-items: center; justify-content: center; padding: 16px; animation: fadeIn .3s; }
+@keyframes fadeIn { from { opacity: 0; } }
+.ps-card { background: var(--card); border-radius: 24px; padding: 18px 16px 16px; width: 100%; max-width: 420px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.3); animation: pop .5s; }
+.ps-title { font-size: 22px; font-weight: 800; color: #9a3412; }
+.ps-pie { margin: 6px 0 2px; }
+.ps-pie .pie-svg { animation: pieGlow 1.6s ease-in-out infinite; }
+.ps-q { text-align: right; margin: 8px 0 12px; }
+.ps-q .qtext { font-size: 17px; line-height: 1.55; min-height: 3.1em; }
+.ps-dots { display: flex; justify-content: center; gap: 6px; margin-bottom: 12px; }
+.ps-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--line); }
+.ps-dots i.on { background: var(--gold-d); transform: scale(1.3); }
