@@ -676,7 +676,7 @@
   /* ===================== challenges ===================== */
   function challengesHtml() {
     const s = S(); GM.ensureQuests();
-    let h = '<h2 class="title">⚡ אתגרים</h2>' + wheelCardHtml() + puzzleCardHtml();
+    let h = '<h2 class="title">⚡ אתגרים</h2>' + examCardHtml() + wheelCardHtml() + puzzleCardHtml();
     h += '<div class="card row"><span class="big-emoji">⚡</span><div class="grow"><h3 style="margin:0">ריצת בזק</h3><div class="mini">60 שניות · כמה שיותר תשובות נכונות<br>שיא: <b>' + s.stats.lightningBest + '</b></div></div><button class="btn small gold" data-a="lightning">יאללה!</button></div>';
     const mc = s.mistakes.length;
     h += '<div class="card row"><span class="big-emoji">💪</span><div class="grow"><h3 style="margin:0">חיזוק</h3><div class="mini">' + (mc ? 'תרגול על נושאים שטעית בהם (' + mc + ')' : 'אין טעויות לחזק — מעולה! 🎉') + '</div></div><button class="btn small" data-a="review" ' + (mc ? '' : 'disabled') + '>תרגול</button></div>';
@@ -1290,6 +1290,143 @@
     document.body.appendChild(el);
   }
 
+  /* ===================== 📝 exam prep: pick topics → practice → mock exam with a grade ===================== */
+  const EXAM_SIZES = [10, 20, 30];
+  function examState() {
+    const s = S();
+    s.exam = s.exam || { skills: [], n: 20, timer: true, hist: [] };
+    return s.exam;
+  }
+  function examCardHtml() {
+    const E = examState(), last = E.hist[E.hist.length - 1];
+    return '<div class="card row"><span class="big-emoji">📝</span><div class="grow"><h3 style="margin:0">מתכוננים למבחן</h3><div class="mini">' +
+      (E.skills.length ? E.skills.length + ' נושאים נבחרו' + (last ? ' · ציון אחרון: <b>' + last.score + '</b>' : '') : 'בוחרים את החומר, מתרגלים, ואז עושים מבחן טיוטה עם ציון') +
+      '</div></div><button class="btn small gold" data-a="exam">' + (E.skills.length ? 'להמשיך' : 'בואו נתחיל') + '</button></div>';
+  }
+  function examScreen(inner) {
+    keyHandler = null; MQScratch.reset();
+    app.innerHTML = '<div class="screen"><div class="scroll exam-wrap"><button class="x exam-x" data-a="examHome">✕</button>' + inner + '</div></div>';
+    window.scrollTo(0, 0);
+  }
+  // step 1: pick the topics of the exam
+  function examPick() {
+    const E = examState(), on = new Set(E.skills);
+    let h = '<div class="exam-head">📝 מה החומר למבחן?<small>מסמנים ✔️ את כל הנושאים שיהיו במבחן</small></div>';
+    MQ.WORLDS.forEach((w) => {
+      const sks = GM.skillsOf(w.id);
+      const all = sks.every((x) => on.has(x.id));
+      h += '<div class="exam-world"><div class="ew-title"><span>' + w.emoji + ' ' + esc(w.name) + '</span><button class="ew-all" data-a="examWorld" data-v="' + w.id + '">' + (all ? 'לבטל הכל' : 'לסמן הכל') + '</button></div>' +
+        sks.map((x) => '<button class="exam-sk ' + (on.has(x.id) ? 'on' : '') + '" data-a="examSk" data-v="' + x.id + '"><span class="box">' + (on.has(x.id) ? '✔️' : '') + '</span>' + x.icon + ' ' + esc(x.name) + '</button>').join('') + '</div>';
+    });
+    h += '<div class="exam-foot"><button class="btn" data-a="examMenu" ' + (on.size ? '' : 'disabled') + '>סיימתי לבחור (' + on.size + ') ←</button></div>';
+    const y = window.scrollY; examScreen(h); window.scrollTo(0, y);
+  }
+  // step 2: the exam's home: practice, or "I'm ready"
+  function examMenu() {
+    const E = examState();
+    if (!E.skills.length) return examPick();
+    const names = E.skills.map((id) => MQ.skillById[id]).filter(Boolean);
+    let h = '<div class="exam-head">📝 ההכנה שלי למבחן</div>' +
+      '<div class="card"><h3>📚 החומר (' + names.length + ')</h3><div class="exam-chips">' + names.map((x) => '<span>' + x.icon + ' ' + esc(x.name) + '</span>').join('') + '</div>' +
+      '<button class="btn ghost small" data-a="examPickOpen">✏️ לשנות חומר</button></div>' +
+      '<div class="card row"><span class="big-emoji">🏋️</span><div class="grow"><h3 style="margin:0">תרגול</h3><div class="mini">10 שאלות מהחומר, עם רמזים והסברים אחרי טעות</div></div><button class="btn small" data-a="examPractice">לתרגל</button></div>' +
+      '<div class="card exam-ready"><h3>✅ אני מוכן!</h3><div class="mini">מבחן טיוטה: בלי רמזים, ורואים מה צדקת רק בסוף</div>' +
+      '<div class="exam-opt"><b>כמה שאלות?</b><div class="seg">' + EXAM_SIZES.map((n) => '<button class="' + (E.n === n ? 'on' : '') + '" data-a="examN" data-v="' + n + '">' + n + '</button>').join('') + '</div></div>' +
+      '<div class="exam-opt"><b>שעון?</b><div class="seg"><button class="' + (E.timer ? 'on' : '') + '" data-a="examTimer" data-v="1">⏱️ דקה לשאלה</button><button class="' + (E.timer ? '' : 'on') + '" data-a="examTimer" data-v="0">בלי שעון</button></div></div>' +
+      '<button class="btn gold" data-a="examStart">📝 להתחיל מבחן (' + E.n + ' שאלות' + (E.timer ? ', ' + E.n + ' דקות' : '') + ')</button></div>';
+    if (E.hist.length) h += '<div class="card"><h3>📈 הציונים שלי</h3><div class="exam-hist">' + E.hist.slice(-8).reverse().map((x) => '<div><b class="g' + gradeTier(x.score) + '">' + x.score + '</b><small>' + x.date.split('-').reverse().slice(0, 2).join('.') + ' · ' + x.n + ' שאלות</small></div>').join('') + '</div></div>';
+    examScreen(h);
+  }
+  const gradeTier = (sc) => (sc >= 90 ? 1 : sc >= 75 ? 2 : sc >= 55 ? 3 : 4);
+  const gradeWord = (sc) => (sc >= 95 ? 'מצוין מאוד! 🏆' : sc >= 85 ? 'מצוין! 🌟' : sc >= 75 ? 'טוב מאוד! 👍' : sc >= 65 ? 'טוב 🙂' : sc >= 55 ? 'מספיק — כדאי לתרגל עוד 💪' : 'צריך עוד תרגול — אתה תצליח! 💪');
+  // questions spread evenly over the chosen topics
+  function examQuestions(n, hard) {
+    const ids = rng.shuffle(examState().skills.slice()), list = [];
+    for (let i = 0; i < n; i++) {
+      const id = ids[i % ids.length], lv = GM.sk(id).lvl;
+      const d = hard ? Math.min(3, Math.max(2, MQ.diffForLevel(Math.max(lv, 2)))) : Math.max(1, Math.min(3, MQ.diffForLevel(lv + 1)));
+      list.push({ skill: id, d });
+    }
+    return genQuestions(rng.shuffle(list));
+  }
+  function examPractice() {
+    if (!examState().skills.length) return;
+    startSession('practice', { exam: true, queue: examQuestions(10, false) });
+  }
+  function examStart() {
+    const E = examState(); if (!E.skills.length) return;
+    startSession('exam', { queue: examQuestions(E.n, true), log: [], limit: E.timer ? E.n * 60000 : 0 });
+    if (E.timer) session.timer = setInterval(examTick, 1000);
+    setTimeout(() => banner('📝 בהצלחה במבחן!<small>אין רמזים, ואת התוצאות רואים בסוף</small>', 't1'), 200);
+  }
+  function examLeft() { const s = session; return Math.max(0, Math.ceil((s.limit - (Date.now() - s.start)) / 1000)); }
+  const mmss = (x) => Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0');
+  function examTick() {
+    const s = session;
+    if (!s || s.kind !== 'exam') return;
+    const left = examLeft(), el = document.getElementById('examTime');
+    if (el) { el.textContent = '⏱️ ' + mmss(left); el.classList.toggle('low', left <= 60); }
+    if (left <= 0) { clearInterval(s.timer); closeSheet(); const fb = document.getElementById('fb'); if (fb) fb.remove(); banner('⏰ הזמן נגמר!', 't1'); examEnd(true); }
+  }
+  // in an exam: save the answer and move on, no feedback until the end
+  function examAnswer(r) {
+    const s = session, q = s.cur;
+    s.log.push({ q, ok: !!r.ok, mine: s.lastInput });
+    s.answered++; s.solved++; if (r.ok) s.correct++; else s.mistakes++;
+    GM.recordAnswer(q.skill, !!r.ok, 0, false);
+    GM.save();
+    sfx.tap();
+    s.idx++; nextQuestion();
+  }
+  function examEnd(timeUp) {
+    const s = session; if (!s || s.kind !== 'exam') return;
+    clearInterval(s.timer); MQScratch.reset();
+    const n = s.queue.length, c = s.correct, used = Math.round((Date.now() - s.start) / 1000), secs = s.limit ? Math.min(used, s.limit / 1000) : used;
+    const score = Math.round((c / n) * 100);
+    // per topic
+    const by = {};
+    s.log.forEach((x) => { const o = by[x.q.skill] = by[x.q.skill] || { c: 0, n: 0 }; o.n++; if (x.ok) o.c++; });
+    for (let i = s.log.length; i < n; i++) { const o = by[s.queue[i].skill] = by[s.queue[i].skill] || { c: 0, n: 0 }; o.n++; }
+    const E = examState();
+    E.hist.push({ date: GM.today(), score, n });
+    if (E.hist.length > 30) E.hist = E.hist.slice(-30);
+    const gems = c === 0 ? 0 : score >= 90 ? 60 : score >= 75 ? 40 : 20;
+    S().gems += gems;
+    const wrongIds = s.log.filter((x) => !x.ok).map((x) => x.q.skill);
+    S().mistakes = (S().mistakes || []).concat(wrongIds).slice(-40);
+    GM.save();
+    const R = { score, n, c, secs, timeUp, by, gems, log: s.log, rest: s.queue.slice(s.log.length) };
+    lastExam = R;
+    session = null;
+    const tier = gradeTier(score);
+    let h = '<div class="screen"><div class="scroll" style="padding-bottom:30px"><div class="end exam-end">' + (tier === 1 ? danceHtml(S().dance || 'dance_wiggle', 110) : mascot(110, tier <= 2 ? 'happy' : 'sad')) +
+      '<div class="exam-grade g' + tier + '"><b>' + score + '</b><small>' + gradeWord(score) + '</small></div>' +
+      '<p class="mini">' + c + ' נכונות מתוך ' + n + ' · ⏱️ ' + mmss(secs) + (timeUp ? ' · ⏰ הזמן נגמר' : '') + '</p>' +
+      (gems ? '<div class="reward-line">💎 +' + gems + ' יהלומים</div>' : '') + examDetailsHtml(R) +
+      '<div class="grid2" style="margin-top:14px"><button class="btn" data-a="examMenuOpen">📝 לחזור להכנה</button><button class="btn ghost" data-a="examPrint">🖨️ להדפיס</button></div></div></div></div>';
+    app.innerHTML = h; keyHandler = null; window.scrollTo(0, 0);
+    if (tier <= 2) { sfx.win(); confetti(tier === 1 ? 140 : 70); if (tier === 1) danceTune(); }
+  }
+  let lastExam = null;
+  function examDetailsHtml(R) {
+    const topics = Object.keys(R.by).map((id) => ({ x: MQ.skillById[id], ...R.by[id] })).sort((a, b) => a.c / a.n - b.c / b.n);
+    let h = '<div class="card exam-topics"><h3>📚 לפי נושא</h3>' + topics.map((t) => '<div class="et-row"><span>' + t.x.icon + ' ' + esc(t.x.name) + '</span><b class="' + (t.c === t.n ? 'ok' : t.c / t.n < 0.6 ? 'bad' : '') + '">' + t.c + '/' + t.n + '</b></div>').join('') + '</div>';
+    h += '<div class="card exam-qs"><h3>🔍 כל השאלות</h3>' + R.log.map((x, i) => '<div class="eq ' + (x.ok ? 'ok' : 'bad') + '"><div class="eq-top"><span class="eq-n">' + (x.ok ? '✅' : '❌') + ' ' + (i + 1) + '</span><div class="eq-q">' + x.q.text + '</div></div>' +
+      (x.ok ? '' : '<div class="eq-a">התשובה שלך: <b dir="ltr">' + esc(x.mine || '') + '</b> · הנכונה: <b>' + MQ.answerHtml(x.q) + '</b></div><details><summary class="mini">איך פותרים?</summary><div class="sol"><ol>' + x.q.sol.map((y) => '<li>' + y + '</li>').join('') + '</ol></div></details>') + '</div>').join('') +
+      R.rest.map((q, j) => '<div class="eq bad"><div class="eq-top"><span class="eq-n">⏰ ' + (R.log.length + j + 1) + '</span><div class="eq-q">' + q.text + '</div></div><div class="eq-a">לא הספקת · התשובה: <b>' + MQ.answerHtml(q) + '</b></div></div>').join('') + '</div>';
+    return h;
+  }
+  function examPrint() {
+    const R = lastExam; if (!R) return;
+    const el = document.createElement('div'); el.id = 'cert';
+    el.innerHTML = '<div class="cert-page report exam-print"><div class="rep-head">📝 מבחן טיוטה — ' + esc(S().name || '') + '<small>' + GM.today().split('-').reverse().join('.') + ' · מתמטיקוויסט</small></div>' +
+      '<div class="exam-grade g' + gradeTier(R.score) + '"><b>' + R.score + '</b><small>' + gradeWord(R.score) + ' · ' + R.c + '/' + R.n + ' · ⏱️ ' + mmss(R.secs) + '</small></div>' + examDetailsHtml(R) + '</div>' +
+      '<div class="cert-btns"><button class="btn gold" data-a="certPrint">🖨️ הדפסה</button><button class="btn ghost" data-a="reportClose">סגירה</button></div>';
+    const old = document.getElementById('cert'); if (old) old.remove();
+    document.body.appendChild(el);
+    el.querySelectorAll('details').forEach((d) => { d.open = true; });
+  }
+
   /* ===================== 💃 victory dances ===================== */
   function danceHtml(id, size) {
     const d = (id || 'dance_wiggle').replace('dance_', '');
@@ -1580,16 +1717,19 @@
     if (s.kind === 'jump') tag = '🚀 מבחן קפיצה · ' + skill.name;
     if (s.kind === 'boss') tag = '⚔️ קרב בוס · ' + skill.name;
     if (s.kind === 'duo') tag = '⚔️ קרב חברים · ' + skill.name;
+    if (s.kind === 'exam') tag = '📝 מבחן · שאלה ' + (s.idx + 1) + ' מתוך ' + s.queue.length;
+    if (s.kind === 'practice' && s.exam) tag = '🏋️ תרגול למבחן · ' + skill.icon + ' ' + skill.name;
     let h = '<div class="screen" id="lessonScreen"><div class="lesson-top"><button class="x" data-a="quit">✕</button><div class="bar green"><i style="width:' + progressPct() + '%"></i></div>' +
+      (s.kind === 'exam' && s.limit ? '<div class="timer exam-time" id="examTime">⏱️ ' + mmss(examLeft()) + '</div>' : '') +
       '<button class="sc-btn" data-a="scratch" title="טיוטה">✏️</button>' +
-      '<div class="combo ' + (s.combo >= 3 ? '' : '') + '" id="comboEl">' + (s.combo >= 2 ? '🔥 ' + s.combo + (mult > 1 ? '<span class="mult">x' + mult + ' XP</span>' : '') : '') + '</div></div>';
+      '<div class="combo ' + (s.combo >= 3 ? '' : '') + '" id="comboEl">' + (s.combo >= 2 && s.kind !== 'exam' ? '🔥 ' + s.combo + (mult > 1 ? '<span class="mult">x' + mult + ' XP</span>' : '') : '') + '</div></div>';
     h += '<div class="qbox"><div class="qtag ' + (q.isRetry ? 'retry' : '') + '">' + (q.isRetry ? '🔁 תרגיל חוזר · ' : '') + tag + '</div>';
     if (s.kind === 'boss') h += bossPanelHtml(s);
     if (s.kind === 'duo') h += duoPanelHtml();
     h += piQuestionHtml(q);
     h += '<div id="hintArea">' + hintBoxHtml(q) + '</div>';
     h += answerArea();
-    const canHint = s.kind !== 'placement' && s.kind !== 'jump' && s.kind !== 'boss' && s.kind !== 'duo';
+    const canHint = s.kind !== 'placement' && s.kind !== 'jump' && s.kind !== 'boss' && s.kind !== 'duo' && s.kind !== 'exam';
     h += '</div><div class="lesson-foot">' + (s.msg ? '<div class="toast-msg">' + s.msg + '</div>' : '') +
       '<div class="foot-row">' + (canHint ? '<button class="btn hint-btn" id="hintBtn" data-a="hint">' + hintLabel() + '</button>' : '') +
       '<button class="btn ok grow" id="checkBtn" data-a="check" ' + (hasInput() ? '' : 'disabled') + '>בדיקה</button></div></div></div>';
@@ -1695,6 +1835,7 @@
     const r = MQ.check(s.cur, input);
     s.lastInput = v.type === 'choice' ? plain(v.choices[s.sel]) : v.type === 'num' ? s.input.replace(/-/g, '−') : s.fields.join(' , ').replace(/-/g, '−');
     if (r.retry) { s.msg = r.msg; const f = document.querySelector('.lesson-foot'); if (f) { const old = f.querySelector('.toast-msg'); if (old) old.remove(); f.insertAdjacentHTML('afterbegin', '<div class="toast-msg">' + r.msg + '</div>'); } return; }
+    if (s.kind === 'exam') { s.locked = true; return examAnswer(r); }
     s.locked = true; s.answered++;
     const isTest = s.kind === 'placement' || s.kind === 'jump' || s.kind === 'boss' || s.kind === 'duo';
     let xpGain = 0; const events = [];
@@ -1872,6 +2013,7 @@
     const s = session;
     if (s.kind === 'placement') return finishPlacement();
     if (s.kind === 'boss') return bossEnd();
+    if (s.kind === 'exam') return examEnd(false);
     if (s.kind === 'duo') return !DUO ? act.home() : DUO.mode === 'boss' ? duoBossOut() : duoEnd();
     const secs = Math.round((Date.now() - s.start) / 1000);
     const acc = Math.round((s.correct / Math.max(1, s.answered)) * 100);
@@ -1883,6 +2025,7 @@
       else { title = 'כמעט! 💪'; extra = '<p>צריך לכל היותר טעות אחת כדי לקפוץ. טעית ' + s.mistakes + ' פעמים — אפשר לנסות שוב מתי שרוצים, או להמשיך במסלול.</p>'; }
     } else {
       res = GM.finishLesson({ kind: s.kind, skillId: s.skillId, mistakes: s.mistakes });
+      if (s.exam) extra = '<button class="btn ghost" data-a="examMenuOpen" style="margin:6px 0 10px">📝 חזרה להכנה למבחן</button>';
       title = res.perfect ? '💯 שיעור מושלם!' : rng.pick(['כל הכבוד!', 'שיעור הושלם!', 'עבודה מעולה!']);
     }
     const totalXp = s.xp + res.bonusXp;
@@ -2096,6 +2239,18 @@
     puzzle() { puzzleSheet(); },
     puzzleOk() { puzzleCheck(); },
     weekReport() { showReport(); },
+    exam() { if (examState().skills.length) examMenu(); else examPick(); },
+    examHome() { act.tab('challenges'); },
+    examSk(v) { const E = examState(), i = E.skills.indexOf(v); if (i >= 0) E.skills.splice(i, 1); else E.skills.push(v); GM.save(); sfx.tap(); examPick(); },
+    examWorld(v) { const E = examState(), ids = GM.skillsOf(v).map((x) => x.id), all = ids.every((id) => E.skills.includes(id)); E.skills = E.skills.filter((id) => !ids.includes(id)); if (!all) E.skills = E.skills.concat(ids); GM.save(); examPick(); },
+    examPickOpen() { examPick(); },
+    examMenu() { examMenu(); },
+    examMenuOpen() { examMenu(); },
+    examN(v) { examState().n = +v; GM.save(); examMenu(); },
+    examTimer(v) { examState().timer = v === '1'; GM.save(); examMenu(); },
+    examPractice() { examPractice(); },
+    examStart() { examStart(); },
+    examPrint() { examPrint(); },
     reportClose() { const r = document.getElementById('cert'); if (r) r.remove(); },
     duoHost() { duoHost(0); },
     duoJoin() { duoJoin(); },
@@ -2112,10 +2267,11 @@
         sheet('<h3>לעצור את מבחן המיקום?</h3><p>העולמות שכבר עברת יישמרו.</p><div class="grid2"><button class="btn ghost" data-a="closeSheet">להמשיך</button><button class="btn bad" data-a="placeQuit">לעצור</button></div>', true);
         return;
       }
+      if (s && s.kind === 'exam') { sheet('<h3 style="text-align:center">לצאת מהמבחן?</h3><p style="text-align:center">המבחן לא ייבדק ולא יקבל ציון.</p><div class="grid2"><button class="btn" data-a="closeSheet">להמשיך במבחן</button><button class="btn ghost" style="color:var(--bad)" data-a="quitYes">לצאת</button></div>', true); return; }
       sheet('<div style="text-align:center">' + mascot(90, 'sad') + '</div><h3 style="text-align:center">רגע, לצאת באמצע?</h3><p style="text-align:center">ההתקדמות בשיעור הזה לא תישמר.</p><div class="grid2"><button class="btn" data-a="closeSheet">להמשיך ללמוד</button><button class="btn ghost" style="color:var(--bad)" data-a="quitYes">לצאת</button></div>', true);
     },
     placeQuit() { closeSheet(); finishPlacement(); },
-    quitYes() { closeSheet(); MQScratch.reset(); const fb = document.getElementById('fb'); if (fb) fb.remove(); session = null; render(); },
+    quitYes() { closeSheet(); MQScratch.reset(); if (session && session.timer) clearInterval(session.timer); const fb = document.getElementById('fb'); if (fb) fb.remove(); session = null; render(); },
     closeSheet() { closeSheet(); },
     streakShow() { streakScreen(); },
     streakInfo() {
