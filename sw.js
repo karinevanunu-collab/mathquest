@@ -1,5 +1,5 @@
 /* Offline support: always try the network first, fall back to the cache when offline */
-const CACHE = 'mathquest-v38';
+const CACHE = 'mathquest-v39';
 const FILES = ['./', './index.html', './css/style.css', './js/core.js', './js/curriculum.js', './js/engine.js', './js/game.js', './js/scratch.js', './js/ui.js',
   './icon.svg', './icon-180.png', './icon-192.png', './icon-512.png', './manifest.webmanifest'];
 
@@ -8,6 +8,23 @@ self.addEventListener('install', (e) => {
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+// 🔔 notifications sent from the Firebase console (only to players who turned them on)
+self.addEventListener('push', (e) => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (err) { d = { notification: { body: e.data ? e.data.text() : '' } }; }
+  const n = d.notification || {};
+  e.waitUntil(self.registration.showNotification(n.title || 'מתמטיקוויסט', {
+    body: n.body || '', icon: './icon-192.png', badge: './icon-192.png', image: n.image, dir: 'rtl', lang: 'he',
+    data: { link: (d.fcmOptions && d.fcmOptions.link) || './' },
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.link) || './', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const open = list.find((c) => c.url.startsWith(self.registration.scope));
+    return open ? open.focus() : self.clients.openWindow(url);
+  }));
 });
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;

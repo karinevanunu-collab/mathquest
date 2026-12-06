@@ -1048,6 +1048,7 @@
     h += '<div class="card"><h3>⚙️ הגדרות</h3>' +
       '<div class="row" style="margin-bottom:12px"><span class="grow">צלילים</span><button class="btn small ghost" data-a="sound">' + (s.sound ? '🔊 פועל' : '🔇 כבוי') + '</button></div>' +
       '<div class="row" style="margin-bottom:12px"><span class="grow">מוזיקת רקע 🎶<br><small class="mini">משתנה לפי העונה והעולם</small></span><button class="btn small ghost" data-a="musicToggle">' + (s.music !== false ? '🎶 פועלת' : '🔕 כבויה') + '</button></div>' +
+      pushRowHtml() +
       '<div class="row" style="margin-bottom:12px"><span class="grow">פאי מדבר בשפת פאי 🐥</span><button class="btn small ghost" data-a="voiceToggle">' + (s.voice !== false ? '🗣️ פועל' : '🤐 כבוי') + '</button></div>' +
       '<div class="mini" style="margin-bottom:6px">יעד יומי</div><div class="seg" style="margin-bottom:12px">' + [30, 50, 100, 200].map((g) => '<button class="btn small ghost ' + (s.dailyGoal === g ? 'on' : '') + '" data-a="goal" data-v="' + g + '">' + g + '</button>').join('') + '</div>' +
       '<div class="row" style="margin-bottom:12px"><span class="grow">שם</span><button class="btn small ghost" data-a="rename">✏️ שינוי</button></div>' +
@@ -3303,6 +3304,7 @@
     ['⏳', 'מכונת הזמן', 'חידות של מתמטיקאים מפורסמים מההיסטוריה'],
     ['✏️', 'יוצר השאלות', 'כותבים שאלה ושולחים לחבר לפתור'],
     ['🎭', 'תיבת פורים', 'סקינים מיוחדים של פורים — רק לזמן מוגבל!'],
+    ['🔔', 'התראות', 'אפשר לקבל הודעה כשיש משהו חדש במשחק'],
   ];
   const SITE_URL = 'https://karinevanunu-collab.github.io/mathquest/';
   function newsSheet() {
@@ -3310,6 +3312,7 @@
     sheet('<div style="text-align:center"><div style="font-size:50px">🎁</div><h3 style="margin:2px 0 10px">מה חדש במשחק?</h3></div>' +
       '<div class="news-list">' + NEWS.map(([e, t, d]) => '<div class="news-row"><span class="news-e">' + e + '</span><div><b>' + t + '</b><div class="mini">' + d + '</div></div></div>').join('') + '</div>' +
       '<button class="btn gold" style="margin-top:12px" data-a="closeSheet">יאללה, לשחק! 🚀</button>' +
+      (pushIsOn() ? '' : '<button class="btn ghost" style="margin-top:8px" data-a="pushOn">🔔 לקבל התראות על דברים חדשים</button>') +
       '<button class="btn ghost" style="margin-top:8px" data-a="invite">📣 להזמין חבר</button>', true);
   }
   act.news = () => newsSheet();
@@ -3324,6 +3327,44 @@
       '<div class="grid2" style="margin-top:8px"><a class="btn gold" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(INVITE_TXT + ' ' + SITE_URL) + '">💬 וואטסאפ</a><button class="btn" data-a="qmCopy">📋 להעתיק</button></div>' +
       '<button class="btn ghost" style="margin-top:8px" data-a="closeSheet">סגירה</button></div>', true);
   };
+  /* ===================== 🔔 notifications (Firebase Cloud Messaging) =====================
+     Only after the player taps the button and the phone asks "allow?". Nothing personal is sent —
+     the phone gets a random address that only lets us send it a notification. */
+  const PUSH = { apiKey: LEAGUE.key, projectId: 'mathquest-league', messagingSenderId: '110000263659', appId: '1:110000263659:web:4707fe783d64fa00bfc9ae',
+    vapid: 'BI1YMti3xZmvHaAVyXQ4Ym-NfhEjT9xL909sJZpt0oB12PHfGol5CxGJuOzrwlzMpo1x5MvjI-U3dZFeKHN0jC8' };
+  const FB_JS = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  const pushCan = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && location.protocol === 'https:';
+  const pushIsOn = () => !!S().pushOn && pushCan() && Notification.permission === 'granted';
+  function loadJs(src) { return new Promise((ok, bad) => { if (document.querySelector('script[src="' + src + '"]')) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); }); }
+  function pushToken() {
+    return loadJs(FB_JS + 'firebase-app-compat.js').then(() => loadJs(FB_JS + 'firebase-messaging-compat.js')).then(() => navigator.serviceWorker.ready).then((reg) => {
+      const fb = window.firebase; if (!fb.apps.length) fb.initializeApp({ apiKey: PUSH.apiKey, projectId: PUSH.projectId, messagingSenderId: PUSH.messagingSenderId, appId: PUSH.appId });
+      return fb.messaging().getToken({ vapidKey: PUSH.vapid, serviceWorkerRegistration: reg });
+    });
+  }
+  function pushHelpSheet() {
+    const ios = isIOS();
+    sheet('<div style="text-align:center"><div style="font-size:50px">🔔</div><h3 style="margin:2px 0">התראות</h3><p style="line-height:1.6">' +
+      (ios && !isStandalone() ? 'באייפון אפשר לקבל התראות רק אחרי שמוסיפים את המשחק למסך הבית 📲<br>אחרי זה פותחים אותו משם ולוחצים שוב על הכפתור.' : 'הדפדפן הזה לא תומך בהתראות 😕 נסו בכרום או מהמשחק שעל מסך הבית.') + '</p>' +
+      (ios && !isStandalone() ? '<button class="btn gold" data-a="install">📲 איך מוסיפים?</button>' : '') + '<button class="btn ghost" style="margin-top:8px" data-a="closeSheet">הבנתי</button></div>', true);
+  }
+  act.pushOn = () => {
+    if (!pushCan()) return pushHelpSheet();
+    if (Notification.permission === 'denied') { sheet('<div style="text-align:center"><div style="font-size:50px">🔕</div><h3>ההתראות חסומות</h3><p class="mini" style="line-height:1.6">פעם לחצו "לא לאפשר". כדי לפתוח: בהגדרות של הדפדפן או הטלפון → אתרים → התראות → לאפשר למתמטיקוויסט.</p><button class="btn" data-a="closeSheet">הבנתי</button></div>', true); return; }
+    Notification.requestPermission().then((p) => {
+      if (p !== 'granted') return mgToast('🔕 בסדר, בלי התראות', true);
+      mgToast('⏳ מפעיל...');
+      return pushToken().then((t) => { if (!t) throw new Error('no token'); S().pushOn = true; GM.save(); sfx.win(); confetti(50); closeSheet(); mgToast('🔔 ההתראות פועלות!'); if (!session) render(); });
+    }).catch(() => mgToast('📡 לא הצלחתי להפעיל. נסו שוב עוד מעט', true));
+  };
+  act.pushOff = () => { S().pushOn = false; GM.save(); try { if (window.firebase && firebase.apps.length) firebase.messaging().deleteToken(); } catch (e) {} mgToast('🔕 ההתראות כבויות'); render(); };
+  function pushRowHtml() {
+    return '<div class="row" style="margin-bottom:12px"><span class="grow">התראות על דברים חדשים 🔔</span>' +
+      (pushIsOn() ? '<button class="btn small ghost" data-a="pushOff">🔔 פועלות</button>' : '<button class="btn small ghost" data-a="pushOn">🔕 כבויות</button>') + '</div>';
+  }
+  // keep the address fresh (it can expire after a long time)
+  if (pushIsOn()) setTimeout(() => { pushToken().catch(() => {}); }, 6000);
+
   // brand-new players don't need the "what's new" window
   if (!S().onboarded) { S().seenNews = NEWS_VER; GM.save(); }
   const newsDue = () => S().onboarded && (S().seenNews || 0) < NEWS_VER && !location.hash;
