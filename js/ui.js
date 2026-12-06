@@ -799,7 +799,7 @@
   /* ===================== challenges ===================== */
   function challengesHtml() {
     const s = S(); GM.ensureQuests();
-    let h = '<h2 class="title">⚡ אתגרים</h2>' + examCardHtml() + mgCardHtml() + tmCardHtml() + qmCardHtml() + wheelCardHtml() + puzzleCardHtml();
+    let h = '<h2 class="title">⚡ אתגרים</h2>' + examCardHtml() + leagueCardHtml() + mgCardHtml() + tmCardHtml() + qmCardHtml() + wheelCardHtml() + puzzleCardHtml();
     h += '<div class="card row"><span class="big-emoji">⚡</span><div class="grow"><h3 style="margin:0">ריצת בזק</h3><div class="mini">60 שניות · כמה שיותר תשובות נכונות<br>שיא: <b>' + s.stats.lightningBest + '</b></div></div><button class="btn small gold" data-a="lightning">יאללה!</button></div>';
     const mc = s.mistakes.length;
     h += '<div class="card row"><span class="big-emoji">💪</span><div class="grow"><h3 style="margin:0">חיזוק</h3><div class="mini">' + (mc ? 'תרגול על נושאים שטעית בהם (' + mc + ')' : 'אין טעויות לחזק — מעולה! 🎉') + '</div></div><button class="btn small" data-a="review" ' + (mc ? '' : 'disabled') + '>תרגול</button></div>';
@@ -2624,6 +2624,7 @@
 
   function endSession() {
     const s = session;
+    setTimeout(() => leagueSync(false), 1500);
     if (s.kind === 'placement') return finishPlacement();
     if (s.kind === 'boss') return bossEnd();
     if (s.kind === 'exam') return examEnd(false);
@@ -3161,6 +3162,122 @@
     if (QM.tries >= 3) { QM.done = true; return qmSolveSheet(); }
     qmSolveSheet('<div class="fr-msg bad">❌ לא... עוד ' + (3 - QM.tries) + ' ניסיונות</div>');
   };
+  /* ===================== 🏆 weekly league: nicknames only, nothing personal ever leaves the device =====================
+     What is sent: a random player id, a nickname made from the lists below, and this week's XP. Nothing else. */
+  const LEAGUE = window.MQ_LEAGUE_TEST || { project: '', key: '' };   // filled in once a parent sets up the free Firebase project
+  const LG_ANIMALS = ['דרקון', 'נמר', 'פינגווין', 'ינשוף', 'דולפין', 'שועל', 'קוף', 'זאב', 'פנדה', 'כריש', 'נשר', 'צב', 'ארנב', 'לוויתן', 'תוכי', 'אריה', 'סנאי', 'קיפוד', 'רובוט', 'חד-קרן'];
+  const LG_ADJ = ['כחול', 'אדום', 'ירוק', 'סגול', 'זהוב', 'כסוף', 'מהיר', 'חכם', 'אמיץ', 'שמח', 'מגניב', 'ענק', 'זריז', 'נוצץ', 'קסום', 'סקרן'];
+  const LG_PRIZES = [300, 200, 100];   // 1st–3rd; places 4–10 get 50
+  const LG_MAX = 5000;                 // the server refuses more XP than this in a week
+  const leagueOn = () => !!(LEAGUE.project && LEAGUE.key);
+  function lgState() { const s = S(); s.league = s.league || { id: '', nick: '', paid: {}, pushed: 0 }; s.league.paid = s.league.paid || {}; return s.league; }
+  function lgNick() { return rng.pick(LG_ANIMALS) + ' ' + rng.pick(LG_ADJ) + ' ' + (1 + Math.floor(Math.random() * 99)); }
+  function lgId() { const a = 'abcdefghijklmnopqrstuvwxyz0123456789'; let s = ''; for (let i = 0; i < 12; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
+  // the week starts on Sunday
+  function lgWeek(offset) { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - d.getDay() + (offset || 0) * 7); return GM.today(d.getTime()); }
+  function lgWeekXp() {
+    const h = S().history || {}, start = new Date(lgWeek() + 'T12:00:00'); let sum = 0;
+    for (let i = 0; i < 7; i++) { const d = new Date(start); d.setDate(start.getDate() + i); sum += h[GM.today(d.getTime())] || 0; }
+    return Math.min(LG_MAX, Math.round(sum));
+  }
+  const lgBase = () => 'https://firestore.googleapis.com/v1/projects/' + LEAGUE.project + '/databases/(default)/documents';
+  function lgFetch(url, opt) {
+    const c = new AbortController(); const t = setTimeout(() => c.abort(), 8000);
+    return fetch(url + (url.includes('?') ? '&' : '?') + 'key=' + LEAGUE.key, Object.assign({ signal: c.signal, headers: { 'Content-Type': 'application/json' } }, opt)).then((r) => { clearTimeout(t); if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
+  }
+  // anonymous sign-in: the server gives this device a random id, so only this device can change its own score
+  function lgAuth() {
+    const L = lgState();
+    if (L.tok && L.tokExp > Date.now() + 60000) return Promise.resolve(L.tok);
+    const c = new AbortController(); setTimeout(() => c.abort(), 8000);
+    const req = L.refresh
+      ? fetch('https://securetoken.googleapis.com/v1/token?key=' + LEAGUE.key, { method: 'POST', signal: c.signal, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(L.refresh) })
+        .then((r) => { if (!r.ok) throw new Error('auth'); return r.json(); }).then((j) => ({ tok: j.id_token, refresh: j.refresh_token, exp: +j.expires_in, uid: j.user_id }))
+      : fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + LEAGUE.key, { method: 'POST', signal: c.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ returnSecureToken: true }) })
+        .then((r) => { if (!r.ok) throw new Error('auth'); return r.json(); }).then((j) => ({ tok: j.idToken, refresh: j.refreshToken, exp: +j.expiresIn, uid: j.localId }));
+    return req.then((a) => { L.tok = a.tok; L.refresh = a.refresh; L.tokExp = Date.now() + a.exp * 1000; L.uid = a.uid; GM.save(); return a.tok; });
+  }
+  function lgPush() {
+    const L = lgState();
+    return lgAuth().then((tok) => lgFetch(lgBase() + '/weeks/' + lgWeek() + '/players/' + L.uid, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ fields: { nick: { stringValue: L.nick }, xp: { integerValue: String(lgWeekXp()) } } }) }))
+      .then(() => { L.pushed = Date.now(); GM.save(); });
+  }
+  function lgTop(week) {
+    return lgFetch(lgBase() + '/weeks/' + week + ':runQuery', { method: 'POST', body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'players' }], orderBy: [{ field: { fieldPath: 'xp' }, direction: 'DESCENDING' }], limit: 50 } }) })
+      .then((rows) => rows.filter((r) => r.document).map((r) => ({ id: r.document.name.split('/').pop(), nick: r.document.fields.nick.stringValue, xp: +r.document.fields.xp.integerValue })));
+  }
+  // send this week's XP (at most every 2 minutes unless forced)
+  function leagueSync(force) {
+    const L = lgState();
+    if (!leagueOn() || !L.id || !navigator.onLine) return Promise.resolve();
+    if (!force && Date.now() - (L.pushed || 0) < 120000) return Promise.resolve();
+    return lgPush().catch(() => {});
+  }
+  // last week's prize, once
+  function lgPrize() {
+    const L = lgState(), w = lgWeek(-1);
+    if (!L.id || L.paid[w] || (L.joined && L.joined > new Date(lgWeek() + 'T00:00:00').getTime())) return Promise.resolve(null);
+    return lgTop(w).then((rows) => {
+      L.paid[w] = 1;
+      const i = rows.findIndex((r) => r.id === L.uid);
+      const gems = i < 0 ? 0 : i < 3 ? LG_PRIZES[i] : i < 10 ? 50 : 0;
+      if (gems) S().gems += gems;
+      GM.save(); return gems ? { place: i + 1, gems } : null;
+    }).catch(() => null);
+  }
+  function leagueCardHtml() {
+    const L = lgState();
+    return '<div class="card row lg-card"><span class="big-emoji">🏆</span><div class="grow"><h3 style="margin:0">ליגה שבועית</h3><div class="mini">' +
+      (!leagueOn() ? 'בקרוב! 🔧' : L.id ? esc(L.nick) + ' · ' + lgWeekXp() + ' XP השבוע' : 'מתחרים עם ילדים אחרים — רק עם כינוי!') + '</div></div><button class="btn small gold" data-a="league">' + (L.id ? 'לטבלה' : 'להצטרף') + '</button></div>';
+  }
+  function lgDaysLeft() { return 7 - new Date().getDay(); }
+  function leagueJoinSheet() {
+    const opts = [lgNick(), lgNick(), lgNick()];
+    sheet('<div style="text-align:center"><div style="font-size:50px">🏆</div><h3 style="margin:2px 0">ליגה שבועית</h3>' +
+      '<p class="mini" style="line-height:1.6">כל שבוע מתחרים מי צובר הכי הרבה XP.<br>🥇 300💎 · 🥈 200💎 · 🥉 100💎 · מקומות 4–10: 50💎</p>' +
+      '<p style="font-weight:700;margin:10px 0 6px">בחר כינוי:</p><div class="lg-nicks">' + opts.map((n) => '<button class="btn ghost" data-a="lgJoin" data-v="' + esc(n) + '">' + esc(n) + '</button>').join('') + '</div>' +
+      '<button class="btn ghost small" data-a="league" style="margin-top:6px">🎲 כינויים אחרים</button>' +
+      '<p class="mini" style="margin-top:10px">🔒 בליגה רואים רק את הכינוי והניקוד. בלי שם, בלי תמונה ובלי שום פרט אישי.</p>' +
+      '<button class="btn ghost" data-a="closeSheet">לא עכשיו</button></div>', true);
+  }
+  function leagueScreen(rows, err, prize) {
+    const L = lgState();
+    let h = '<div class="screen"><div class="lesson-top"><button class="x" data-a="tab" data-v="challenges">✕</button><div class="grow mg-title">🏆 ליגה שבועית</div><div class="mg-score">⏳ ' + lgDaysLeft() + ' ימים</div></div><div class="scroll">';
+    if (prize) h += '<div class="card lg-prize">🎉 בשבוע שעבר הגעת למקום ' + prize.place + '! קיבלת ' + prize.gems + '💎</div>';
+    h += '<div class="card lg-me"><b>' + esc(L.nick) + '</b><span>' + lgWeekXp() + ' XP השבוע</span></div>';
+    if (err) h += '<div class="card" style="text-align:center">📡 אין חיבור לשרת כרגע. נסה שוב עוד מעט.<br><button class="btn small" style="margin-top:8px" data-a="league">נסה שוב</button></div>';
+    else if (!rows) h += '<div class="card" style="text-align:center">טוען... ⏳</div>';
+    else {
+      h += '<div class="lg-table">' + (rows.length ? rows.map((r, i) => '<div class="lg-row' + (r.id === L.uid ? ' me' : '') + '"><span class="lg-place">' + (['🥇', '🥈', '🥉'][i] || i + 1) + '</span><span class="grow">' + esc(r.nick) + '</span><b>' + r.xp + '</b></div>').join('') : '<div class="mini" style="text-align:center;padding:16px">עדיין אין אף אחד השבוע — תהיה הראשון! 🚀</div>') + '</div>';
+      h += '<p class="mini" style="text-align:center">הטבלה מתאפסת בכל יום ראשון. הפרסים מגיעים כשנכנסים לליגה בשבוע הבא.</p>';
+    }
+    h += '<div style="text-align:center;margin:10px 0 20px"><button class="btn ghost small" data-a="lgLeave">לצאת מהליגה</button></div></div></div>';
+    app.innerHTML = h; keyHandler = null;
+  }
+  act.league = () => {
+    mgStop();
+    if (!leagueOn()) { sheet('<div style="text-align:center"><div style="font-size:50px">🔧</div><h3>הליגה תיפתח בקרוב!</h3><p>צריך שמבוגר יחבר את המשחק לשרת. אחרי זה אפשר יהיה להתחרות עם ילדים אחרים 🏆</p><button class="btn" data-a="closeSheet">הבנתי</button></div>', true); return; }
+    const L = lgState();
+    if (!L.id) return leagueJoinSheet();
+    closeSheet(); leagueScreen(null);
+    let prize = null;
+    lgPrize().then((p) => { prize = p; if (p) { sfx.win(); confetti(120); } return leagueSync(true); })
+      .then(() => lgTop(lgWeek())).then((rows) => { if (document.querySelector('.lg-me')) leagueScreen(rows, false, prize); })
+      .catch(() => { if (document.querySelector('.lg-me')) leagueScreen(null, true, prize); });
+  };
+  act.lgJoin = (nick) => {
+    if (!nick || !new RegExp('^(' + LG_ANIMALS.join('|') + ') (' + LG_ADJ.join('|') + ') [0-9]{1,2}$').test(nick)) return;
+    const L = lgState(); L.id = lgId(); L.nick = nick; L.joined = Date.now(); L.pushed = 0; GM.save();
+    sfx.win(); confetti(60); act.league();
+  };
+  act.lgLeave = () => {
+    sheet('<div style="text-align:center"><h3>לצאת מהליגה?</h3><p class="mini">הכינוי יימחק מהמשחק שלך. אפשר להצטרף שוב מתי שרוצים.</p><div class="grid2"><button class="btn" data-a="lgLeaveOk">כן, לצאת</button><button class="btn ghost" data-a="closeSheet">ביטול</button></div></div>', true);
+  };
+  act.lgLeaveOk = () => {
+    const L = lgState();
+    // take the nickname off this week's table too
+    if (leagueOn() && L.uid) lgAuth().then((tok) => lgFetch(lgBase() + '/weeks/' + lgWeek() + '/players/' + L.uid, { method: 'DELETE', headers: { Authorization: 'Bearer ' + tok } })).catch(() => {}); L.id = ''; L.nick = ''; L.pushed = 0; GM.save(); closeSheet(); tab = 'challenges'; render(); };
+
   // a link ending in #q=... opens a friend's question
   function qmFromHash() {
     const m = location.hash.match(/^#q=([A-Za-z0-9_-]+)$/); if (!m) return;

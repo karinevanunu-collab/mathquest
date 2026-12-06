@@ -994,3 +994,13 @@ body.theme-dark .pt-tip { background: #422006; border-color: #a16207; color: #fe
 .qm textarea{width:100%;resize:none;font:inherit}
 .qm .input{width:100%;box-sizing:border-box}
 .qm-preview{background:rgba(124,58,237,.08);border-radius:14px;padding:12px;font-size:18px;font-weight:700;line-height:1.5;margin:8px 0;white-space:pre-wrap;word-break:break-word}
+
+/* ===== 🏆 weekly league ===== */
+.lg-nicks{display:flex;flex-direction:column;gap:6px}
+.lg-nicks .btn{font-size:17px}
+.lg-me{display:flex;justify-content:space-between;align-items:center;background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;font-size:17px}
+.lg-prize{text-align:center;font-weight:800;font-size:17px;background:#fef3c7;color:#92400e}
+.lg-table{display:flex;flex-direction:column;gap:5px;margin-bottom:8px}
+.lg-row{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:14px;background:var(--card,#fff);border:2px solid var(--line,#e5e7eb)}
+.lg-row.me{border-color:#7c3aed;background:rgba(124,58,237,.1);font-weight:700}
+.lg-place{width:30px;text-align:center;font-weight:800;font-size:18px}
