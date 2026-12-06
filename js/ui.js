@@ -3164,7 +3164,8 @@
   };
   /* ===================== 🏆 weekly league: nicknames only, nothing personal ever leaves the device =====================
      What is sent: a random player id, a nickname made from the lists below, and this week's XP. Nothing else. */
-  const LEAGUE = window.MQ_LEAGUE_TEST || { project: '', key: '' };   // filled in once a parent sets up the free Firebase project
+  // Firebase project "mathquest-league" (the web key is public by design; the security rules in firestore-rules.txt protect the data)
+  const LEAGUE = window.MQ_LEAGUE_TEST || { project: 'mathquest-league', key: 'AIzaSyCqA5ReybzvA4d2rlfAaaug0p2soifmvdY' };
   const LG_ANIMALS = ['דרקון', 'נמר', 'פינגווין', 'ינשוף', 'דולפין', 'שועל', 'קוף', 'זאב', 'פנדה', 'כריש', 'נשר', 'צב', 'ארנב', 'לוויתן', 'תוכי', 'אריה', 'סנאי', 'קיפוד', 'רובוט', 'חד-קרן'];
   const LG_ADJ = ['כחול', 'אדום', 'ירוק', 'סגול', 'זהוב', 'כסוף', 'מהיר', 'חכם', 'אמיץ', 'שמח', 'מגניב', 'ענק', 'זריז', 'נוצץ', 'קסום', 'סקרן'];
   const LG_PRIZES = [300, 200, 100];   // 1st–3rd; places 4–10 get 50
