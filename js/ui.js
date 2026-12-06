@@ -292,6 +292,101 @@
     skin_creator: { body: ['#16a34a', '#14532d', '#052e16'], dark: '#022c22', fx: 'coder', pi: '#4ade80' },
     skin_hero: { body: ['#ef4444', '#dc2626', '#1d4ed8'], dark: '#1e3a8a', fx: 'hero', pi: '#1d4ed8' }
   };
+  /* more skins, drawn with simple parts: back = behind the body, inside = clipped to the body, front = on the body, over = on top of the eyes */
+  const twinkle = (x, y, s, c, ch, d) => '<text x="' + x + '" y="' + y + '" font-size="' + s + '" fill="' + c + '">' + ch + '<animate attributeName="opacity" values="0;1;0" dur="' + d + 's" repeatCount="indefinite"/></text>';
+  const spikes = (cx, cy, R, r, n, fill) => { let p = ''; for (let i = 0; i < n * 2; i++) { const a = (i * Math.PI) / n, rr = i % 2 ? r : R; p += (i ? 'L' : 'M') + (cx + rr * Math.cos(a)).toFixed(1) + ' ' + (cy + rr * Math.sin(a)).toFixed(1); } return '<path d="' + p + 'Z" fill="' + fill + '"/>'; };
+  const flakes = (list, c) => list.map(([x, d, t]) => '<text x="' + x + '" y="0" font-size="9" fill="' + (c || '#fff') + '" stroke="#93c5fd" stroke-width=".4">❄<animate attributeName="y" values="-6;100" dur="' + t + 's" begin="-' + d + 's" repeatCount="indefinite"/></text>').join('');
+  const sprinkles = (cols) => [[26, 30, 20], [38, 24, -30], [62, 24, 40], [74, 32, -10], [24, 62, 60], [76, 60, -50], [32, 78, 15], [68, 80, 80], [50, 30, 0], [44, 84, -60], [58, 86, 30]].map(([x, y, a], i) => '<rect x="' + (x - 3) + '" y="' + (y - 1) + '" width="6" height="2.4" rx="1.2" fill="' + cols[i % cols.length] + '" transform="rotate(' + a + ' ' + x + ' ' + y + ')"/>').join('');
+  Object.assign(SKINS, {
+    // 🐱 animals
+    skin_cat: { body: '#f59e0b', dark: '#b45309',
+      back: '<path d="M20 36 L22 4 L46 22 Z" fill="#f59e0b"/><path d="M80 36 L78 4 L54 22 Z" fill="#f59e0b"/><path d="M26 28 L27 13 L39 22 Z" fill="#fda4af"/><path d="M74 28 L73 13 L61 22 Z" fill="#fda4af"/>',
+      inside: '<path d="M30 20 L34 32 M42 20 L44 30 M58 20 L56 30 M70 20 L66 32" stroke="#d97706" stroke-width="4" stroke-linecap="round"/>',
+      front: '<path d="M46 56 L54 56 L50 61 Z" fill="#fb7185"/><path d="M12 56 L32 60 M12 65 L32 63 M88 56 L68 60 M88 65 L68 63" stroke="#78350f" stroke-width="1.5" stroke-linecap="round"/>' },
+    skin_panda: { body: '#f8fafc', dark: '#111827', pi: '#111827',
+      back: '<circle cx="25" cy="22" r="11" fill="#111827"/><circle cx="75" cy="22" r="11" fill="#111827"/>',
+      front: '<ellipse cx="37" cy="47" rx="11" ry="13" fill="#111827" transform="rotate(-18 37 47)"/><ellipse cx="63" cy="47" rx="11" ry="13" fill="#111827" transform="rotate(18 63 47)"/><ellipse cx="50" cy="58" rx="4" ry="3" fill="#111827"/>' },
+    skin_frog: { body: '#4ade80', dark: '#15803d',
+      back: '<circle cx="33" cy="24" r="13" fill="#4ade80"/><circle cx="67" cy="24" r="13" fill="#4ade80"/>',
+      inside: '<circle cx="24" cy="74" r="4" fill="#22c55e"/><circle cx="77" cy="70" r="5" fill="#22c55e"/><circle cx="70" cy="30" r="3" fill="#22c55e"/><circle cx="28" cy="30" r="2.5" fill="#22c55e"/>' },
+    skin_bunny: { body: '#f5f5f4', dark: '#a8a29e', pi: '#f472b6',
+      back: '<rect x="27" y="-14" width="15" height="44" rx="7.5" fill="#f5f5f4" stroke="#e7e5e4" stroke-width="2" transform="rotate(-8 34 20)"/><rect x="58" y="-14" width="15" height="44" rx="7.5" fill="#f5f5f4" stroke="#e7e5e4" stroke-width="2" transform="rotate(8 66 20)"/><rect x="31" y="-8" width="7" height="30" rx="3.5" fill="#fbcfe8" transform="rotate(-8 34 20)"/><rect x="62" y="-8" width="7" height="30" rx="3.5" fill="#fbcfe8" transform="rotate(8 66 20)"/>',
+      front: '<ellipse cx="50" cy="58" rx="3.5" ry="2.5" fill="#f472b6"/>',
+      over: '<rect x="45.5" y="68" width="9" height="8" rx="1.5" fill="#fff" stroke="#d6d3d1" stroke-width="1"/><path d="M50 68 L50 76" stroke="#d6d3d1" stroke-width="1"/>' },
+    skin_dino: { body: '#22c55e', dark: '#166534',
+      back: '<path d="M24 28 L30 10 L37 22 L43 4 L50 18 L57 4 L63 22 L70 10 L76 28 Z" fill="#facc15"/><path d="M78 78 Q100 82 99 64 Q92 76 80 70 Z" fill="#22c55e"/>',
+      inside: '<circle cx="26" cy="72" r="3" fill="#16a34a"/><circle cx="34" cy="80" r="2" fill="#16a34a"/><circle cx="72" cy="30" r="2.5" fill="#16a34a"/>' },
+    skin_lion: { body: '#fbbf24', dark: '#b45309',
+      back: spikes(50, 52, 50, 38, 14, '#c2410c') + spikes(50, 52, 44, 34, 14, '#ea580c'),
+      front: '<path d="M45 56 L55 56 L50 61 Z" fill="#7c2d12"/><path d="M14 58 L32 61 M14 65 L32 63 M86 58 L68 61 M86 65 L68 63" stroke="#7c2d12" stroke-width="1.3" stroke-linecap="round"/>' },
+    skin_unicorn: { body: ['#fdf4ff', '#f5d0fe', '#e9d5ff'], dark: '#a855f7', pi: '#a855f7',
+      back: '<path d="M76 22 Q98 34 86 58 Q99 70 84 90" stroke="#f472b6" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M72 20 Q92 32 82 56 Q92 66 80 84" stroke="#60a5fa" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M70 22 Q86 32 78 52" stroke="#facc15" stroke-width="4" fill="none" stroke-linecap="round"/>' + twinkle(4, 16, 10, '#f472b6', '✦', 1.7) + twinkle(6, 70, 8, '#a855f7', '✦', 2.1),
+      front: '<path d="M43 22 L50 -12 L57 22 Z" fill="#facc15" stroke="#ca8a04" stroke-width="1.5" stroke-linejoin="round"/><path d="M45 14 L55 10 M46.5 5 L53.5 2" stroke="#ca8a04" stroke-width="1.5"/>' },
+    // 🦸 heroes & characters
+    skin_chef: { body: '#f8fafc', dark: '#94a3b8', pi: '#ef4444',
+      front: '<path d="M28 26 L28 12 Q18 4 30 -4 Q36 -14 50 -8 Q64 -14 70 -4 Q82 4 72 12 L72 26 Z" fill="#fff" stroke="#e2e8f0" stroke-width="2"/><rect x="28" y="20" width="44" height="7" fill="#f1f5f9"/>',
+      over: '<path d="M36 61 Q43 56 50 61 Q57 56 64 61" stroke="#78350f" stroke-width="4" fill="none" stroke-linecap="round"/>' },
+    skin_pirate: { body: '#d97706', dark: '#78350f',
+      front: '<path d="M20 32 Q50 8 80 32 Z" fill="#dc2626"/><circle cx="32" cy="25" r="1.8" fill="#fff"/><circle cx="50" cy="18" r="1.8" fill="#fff"/><circle cx="67" cy="24" r="1.8" fill="#fff"/><path d="M79 30 L95 25 L91 37 Z" fill="#dc2626"/>',
+      over: '<path d="M22 36 L78 56" stroke="#111827" stroke-width="2"/><ellipse cx="62" cy="47" rx="9" ry="9" fill="#111827"/>' },
+    skin_detective: { body: '#b45309', dark: '#78350f',
+      front: '<path d="M22 30 Q24 8 50 8 Q76 8 78 30 Z" fill="#a8a29e"/><path d="M30 14 L70 14 M26 22 L74 22" stroke="#78716c" stroke-width="2"/><path d="M14 30 L86 30 L82 35 L18 35 Z" fill="#78716c"/>' +
+        '<circle cx="92" cy="26" r="8" fill="rgba(186,230,253,.55)" stroke="#44403c" stroke-width="3"/><path d="M88 33 L84 44" stroke="#44403c" stroke-width="4" stroke-linecap="round"/>' },
+    skin_wizard: { body: ['#6366f1', '#4338ca', '#312e81'], dark: '#1e1b4b',
+      back: '<path d="M90 42 L99 12" stroke="#78350f" stroke-width="3" stroke-linecap="round"/>' + twinkle(92, 12, 13, '#fde047', '✦', 1.2),
+      inside: '<text x="22" y="36" font-size="8" fill="#fde047">★</text><text x="72" y="32" font-size="7" fill="#fde047">★</text>',
+      front: '<path d="M22 56 Q30 96 50 106 Q70 96 78 56 Q66 74 50 72 Q34 74 22 56 Z" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.5"/>' },
+    skin_knight: { body: ['#cbd5e1', '#94a3b8', '#64748b'], dark: '#334155',
+      back: '<path d="M50 18 Q44 -8 66 -12 Q58 2 62 16 Z" fill="#dc2626"/><path d="M90 40 L97 0" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round"/><path d="M85 33 L97 35" stroke="#a16207" stroke-width="3.5" stroke-linecap="round"/>',
+      front: '<path d="M18 40 Q18 16 50 15 Q82 16 82 40 L76 36 L24 36 Z" fill="#64748b"/><rect x="48" y="15" width="4" height="22" fill="#475569"/>' +
+        '<path d="M37 70 L63 70 L63 80 Q63 91 50 96 Q37 91 37 80 Z" fill="#1d4ed8" stroke="#facc15" stroke-width="2"/><path d="M50 73 L50 92 M41 80 L59 80" stroke="#facc15" stroke-width="3"/>' },
+    skin_rockstar: { body: ['#f472b6', '#db2777', '#831843'], dark: '#500724',
+      back: '<text x="0" y="22" font-size="13" fill="#f472b6">♪<animate attributeName="y" values="24;2;24" dur="2s" repeatCount="indefinite"/></text><text x="86" y="14" font-size="13" fill="#a855f7">♫<animate attributeName="y" values="4;24;4" dur="2.4s" repeatCount="indefinite"/></text>',
+      front: '<rect x="4" y="32" width="8" height="15" rx="4" fill="#374151"/><circle cx="8" cy="29" r="6.5" fill="#9ca3af"/><path d="M5 27 L11 27 M5 30 L11 30" stroke="#6b7280" stroke-width="1"/>' + '<path d="M24 22 L30 30 L22 30 Z" fill="#fde047"/>',
+      over: '<path d="M26 40 L48 40 L46 50 Q44 54 36 54 Q28 54 27 48 Z M52 40 L74 40 L73 48 Q72 54 64 54 Q56 54 54 50 Z" fill="#111827"/><path d="M48 42 L52 42" stroke="#111827" stroke-width="2"/>' },
+    skin_astro: { body: ['#f8fafc', '#e2e8f0', '#cbd5e1'], dark: '#64748b', pi: '#2563eb',
+      back: '<circle cx="50" cy="52" r="47" fill="rgba(186,230,253,.28)" stroke="#e2e8f0" stroke-width="3"/>' + twinkle(2, 14, 9, '#facc15', '★', 1.5) + twinkle(88, 96, 8, '#facc15', '★', 2) + twinkle(90, 10, 7, '#38bdf8', '✦', 1.8),
+      front: '<rect x="62" y="70" width="13" height="9" rx="1" fill="#ef4444"/><rect x="62" y="70" width="6" height="4.5" fill="#1d4ed8"/><path d="M62 74.5 L75 74.5" stroke="#fff" stroke-width="1"/>',
+      over: '<path d="M14 36 Q22 12 44 6" stroke="#fff" stroke-width="4" fill="none" opacity=".75" stroke-linecap="round"/>' },
+    // 🍕 food
+    skin_melon: { body: ['#fb7185', '#f43f5e', '#e11d48'], dark: '#166534',
+      back: '<rect x="12" y="16" width="76" height="80" rx="36" fill="#16a34a"/><rect x="14" y="18" width="72" height="76" rx="34" fill="#bbf7d0"/>',
+      inside: [[28, 30], [44, 26], [60, 28], [74, 36], [24, 72], [34, 82], [66, 82], [78, 70]].map(([x, y]) => '<ellipse cx="' + x + '" cy="' + y + '" rx="2" ry="3.2" fill="#1f2937"/>').join('') },
+    skin_cupcake: { body: ['#fdf2f8', '#fbcfe8', '#f9a8d4'], dark: '#2563eb', pi: '#fff',
+      back: '<circle cx="50" cy="12" r="8" fill="#dc2626"/><path d="M50 4 Q54 -6 60 -6" stroke="#166534" stroke-width="2" fill="none"/>',
+      inside: '<rect x="0" y="72" width="100" height="30" fill="#60a5fa"/><path d="M24 72 L28 96 M36 72 L38 96 M50 72 L50 96 M64 72 L62 96 M76 72 L72 96" stroke="#3b82f6" stroke-width="2.5"/>' + sprinkles(['#facc15', '#38bdf8', '#a855f7']).replace(/y="(\d+(\.\d+)?)"/g, (m, y) => (+y > 66 ? 'y="-50"' : m)) },
+    skin_pizza: { body: ['#fde68a', '#fbbf24', '#f59e0b'], dark: '#b45309',
+      inside: '<path d="M16 32 Q24 18 50 18 Q76 18 84 32" stroke="#b45309" stroke-width="9" fill="none"/>' + [[28, 34, 5], [72, 32, 4.5], [24, 76, 4.5], [77, 72, 5], [62, 84, 4]].map(([x, y, r]) => '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="#dc2626"/><circle cx="' + (x - 1.5) + '" cy="' + (y - 1.5) + '" r="1" fill="#fca5a5"/>').join('') + '<circle cx="38" cy="82" r="2.5" fill="none" stroke="#1f2937" stroke-width="1.5"/><circle cx="80" cy="50" r="2.5" fill="none" stroke="#1f2937" stroke-width="1.5"/><path d="M20 50 L23 46 M76 86 L79 82" stroke="#16a34a" stroke-width="2"/>' },
+    skin_donut: { body: ['#fbcfe8', '#f9a8d4', '#f472b6'], dark: '#92400e',
+      inside: '<path d="M0 86 Q12 78 20 86 Q30 80 40 88 Q50 80 60 88 Q70 80 80 86 Q90 78 100 86 L100 100 L0 100 Z" fill="#d97706"/>' + sprinkles(['#facc15', '#38bdf8', '#fff', '#22c55e', '#a855f7']) },
+    skin_burger: { body: ['#fcd34d', '#f59e0b', '#d97706'], dark: '#78350f',
+      inside: '<path d="M0 70 Q10 64 20 70 Q30 64 40 70 Q50 64 60 70 Q70 64 80 70 Q90 64 100 70 L100 76 L0 76 Z" fill="#22c55e"/><rect x="0" y="76" width="100" height="9" fill="#78350f"/><rect x="0" y="85" width="100" height="4" fill="#facc15"/><rect x="0" y="89" width="100" height="10" fill="#fbbf24"/>' +
+        [[32, 26, -20], [44, 22, 10], [58, 23, -10], [70, 28, 25], [38, 32, 40]].map(([x, y, a]) => '<ellipse cx="' + x + '" cy="' + y + '" rx="2.4" ry="1.3" fill="#fef3c7" transform="rotate(' + a + ' ' + x + ' ' + y + ')"/>').join('') },
+    skin_icecream: { body: ['#fde68a', '#fbbf24', '#d97706'], dark: '#92400e', pi: '#fff',
+      inside: '<path d="M10 64 L90 104 M10 84 L50 104 M30 64 L90 94 M50 64 L90 84 M70 64 L90 74 M90 64 L10 104 M70 64 L10 94 M50 64 L10 84 M30 64 L10 74" stroke="#b45309" stroke-width="1.5" opacity=".6"/>' +
+        '<path d="M0 0 L100 0 L100 58 Q90 66 82 58 Q74 70 66 60 Q58 72 50 60 Q42 72 34 60 Q26 70 18 58 Q10 66 0 58 Z" fill="#a7f3d0"/>' + sprinkles(['#f472b6', '#facc15', '#38bdf8']).replace(/y="(\d+(\.\d+)?)"/g, (m, y) => (+y > 50 ? 'y="-50"' : m)),
+      back: '<circle cx="50" cy="12" r="8" fill="#dc2626"/><path d="M50 4 Q54 -6 60 -6" stroke="#166534" stroke-width="2" fill="none"/>' },
+    skin_sushi: { body: ['#ffffff', '#f8fafc', '#f1f5f9'], dark: '#111827', pi: '#f8fafc',
+      inside: '<path d="M0 0 L100 0 L100 34 Q88 40 76 34 Q63 40 50 34 Q37 40 24 34 Q12 40 0 34 Z" fill="#fb923c"/><path d="M26 22 L32 34 M42 20 L46 34 M58 20 L56 34 M74 22 L68 34" stroke="#fff" stroke-width="2" opacity=".8"/><rect x="0" y="72" width="100" height="18" fill="#1f2937"/>',
+      front: '<circle cx="26" cy="64" r="1.6" fill="#e2e8f0"/><circle cx="74" cy="62" r="1.6" fill="#e2e8f0"/>' },
+    // ❄️ winter (only from the winter chest)
+    skin_penguin: { body: '#1f2937', dark: '#f59e0b', pi: '#1f2937',
+      back: flakes([[4, 0, 2.7], [88, 1.2, 3.2], [92, 2, 2.5]]),
+      inside: '<ellipse cx="50" cy="66" rx="24" ry="30" fill="#f8fafc"/><ellipse cx="38" cy="46" rx="11" ry="12" fill="#f8fafc"/><ellipse cx="62" cy="46" rx="11" ry="12" fill="#f8fafc"/>',
+      front: '<path d="M43 56 L57 56 L50 63 Z" fill="#f59e0b"/>' },
+    skin_snowman: { body: ['#ffffff', '#f1f5f9', '#e2e8f0'], dark: '#94a3b8', pi: '#64748b',
+      back: flakes([[4, 0, 2.6], [88, 0.9, 3], [14, 1.8, 2.8], [82, 2.4, 2.3]]),
+      front: '<rect x="31" y="-6" width="38" height="28" rx="2" fill="#111827"/><rect x="31" y="12" width="38" height="5" fill="#dc2626"/><rect x="22" y="20" width="56" height="7" rx="3.5" fill="#111827"/>' +
+        '<path d="M50 55 L68 58 L50 61 Z" fill="#f97316"/><circle cx="50" cy="78" r="2.6" fill="#111827"/><circle cx="50" cy="88" r="2.6" fill="#111827"/>' +
+        '<path d="M18 58 L6 44 M10 50 L4 50 M10 50 L9 43 M82 58 L94 44 M90 50 L96 50 M90 50 L91 43" stroke="#78350f" stroke-width="2.5" stroke-linecap="round"/>' },
+    skin_polar: { body: ['#ffffff', '#f8fafc', '#e0f2fe'], dark: '#94a3b8', pi: '#38bdf8',
+      back: '<circle cx="25" cy="23" r="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="2"/><circle cx="75" cy="23" r="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="2"/><circle cx="25" cy="23" r="5" fill="#bae6fd"/><circle cx="75" cy="23" r="5" fill="#bae6fd"/>' + flakes([[2, 0.4, 2.9], [90, 1.5, 2.6]]),
+      front: '<ellipse cx="50" cy="61" rx="13" ry="10" fill="#fff" stroke="#e2e8f0" stroke-width="1.5"/><ellipse cx="50" cy="56" rx="4.5" ry="3.2" fill="#111827"/>' +
+        '<path d="M20 74 Q50 84 80 74 L80 81 Q50 91 20 81 Z" fill="#0ea5e9"/><path d="M30 77 L30 86 M44 80 L44 88 M56 80 L56 88 M70 77 L70 86" stroke="#fff" stroke-width="2.5"/>' },
+    skin_skater: { body: ['#a5f3fc', '#22d3ee', '#0891b2'], dark: '#0e7490', pi: '#fff',
+      back: '<path d="M26 100 L46 100 M54 100 L74 100" stroke="#e2e8f0" stroke-width="3" stroke-linecap="round"/>' + twinkle(2, 96, 9, '#e0f2fe', '✦', 1.4) + twinkle(88, 94, 8, '#e0f2fe', '✦', 1.9) + flakes([[6, 0.6, 2.8], [86, 1.6, 3.1]]),
+      front: '<path d="M17 44 Q15 10 50 10 Q85 10 83 44" stroke="#f472b6" stroke-width="4.5" fill="none" stroke-linecap="round"/><circle cx="16" cy="46" r="8" fill="#f9a8d4"/><circle cx="84" cy="46" r="8" fill="#f9a8d4"/><circle cx="14" cy="44" r="3" fill="#fff" opacity=".6"/><circle cx="82" cy="44" r="3" fill="#fff" opacity=".6"/>' }
+  });
   let svgUid = 0;
   function mascot(size, mood, hat, skin) {
     hat = hat === undefined ? S().hat : hat; mood = mood || 'happy';
@@ -370,6 +465,12 @@
       front += '<path d="M38 72 L62 72 L62 82 Q62 92 50 96 Q38 92 38 82 Z" fill="#facc15" stroke="#ca8a04" stroke-width="2"/>' +
         '<text x="50" y="89" text-anchor="middle" font-size="14" font-weight="bold" fill="#1d4ed8" font-family="Times New Roman, serif">π</text>';
     }
+    // simple-part skins
+    if (sk.back) back += sk.back;
+    let ins = ''; // clipped to the body, drawn under the π and the face
+    if (sk.inside) { defs += '<clipPath id="' + uid + 'k"><rect x="16" y="20" width="68" height="72" rx="32"/></clipPath>'; ins = '<g clip-path="url(#' + uid + 'k)">' + sk.inside + '</g>'; }
+    if (sk.front) front += sk.front;
+    if (sk.over) over += sk.over;
     const ghost = sk.fx === 'ghost';
     const bigGrin = '<path d="M36 62 Q50 82 64 62 Z" fill="#1f2937" stroke="#1f2937" stroke-width="2" stroke-linejoin="round"/><path d="M40 63 L60 63 L58 67 L42 67 Z" fill="#fff"/><ellipse cx="50" cy="74" rx="6" ry="3" fill="#fb7185"/>';
     const mouth = mood === 'sad' ? '<path d="M40 70 Q50 62 60 70" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/>'
@@ -401,8 +502,8 @@
         : '<rect x="30" y="86" width="12" height="12" rx="6" style="fill:' + darkColor + '"/><rect x="58" y="86" width="12" height="12" rx="6" style="fill:' + darkColor + '"/>') +
       '<path d="M18 58 Q8 52 10 42" stroke-width="8" stroke-linecap="round" fill="none" style="stroke:' + armColor + '"/>' +
       '<path d="M82 58 Q94 50 90 38" stroke-width="8" stroke-linecap="round" fill="none" style="stroke:' + armColor + '"/>' +
-      '<rect x="16" y="20" width="68" height="72" rx="32" style="fill:' + bodyFill + '"/></g>' +
-      '<ellipse cx="50" cy="78" rx="20" ry="11" fill="rgba(255,255,255,.28)"/>' +
+      '<rect x="16" y="20" width="68" height="72" rx="32" style="fill:' + bodyFill + '"/></g>' + ins +
+      (ins ? '' : '<ellipse cx="50" cy="78" rx="20" ry="11" fill="rgba(255,255,255,.28)"/>') +
       '<text x="50" y="86" text-anchor="middle" font-size="16" font-weight="bold" fill="' + (sk.pi || '#fff') + '" font-family="Times New Roman, serif">π</text>' + front +
       eyes + over + '<circle cx="28" cy="58" r="5" fill="#fb7185" opacity=".55"/><circle cx="72" cy="58" r="5" fill="#fb7185" opacity=".55"/>' + mouth +
       (hats[hat] || '') + '</svg></span>';
@@ -710,12 +811,13 @@
     h += '<div class="card row">' + mascot(80, 'happy') + '<div class="grow mini">מרוויחים יהלומים משיעורים, משימות יומיות, הישגים ועליית רמה. אין פה שום דבר בכסף אמיתי!</div></div>';
     const ev = GM.seasonEvent();
     if (ev) {
-      GM.SKIN_INFO.filter((x) => x.event === ev.id).forEach((x) => {
-        const owned = s.owned.includes(x.id);
-        h += '<div class="card event-card"><div class="ev-head">' + ev.e + ' ' + ev.n + ' — לזמן מוגבל! <span class="ev-time">⏳ עוד ' + ev.daysLeft + ' ימים</span></div>' +
-          '<div class="row">' + mascot(90, 'happy', 'hat_none', x.id) + '<div class="grow"><b style="font-size:18px">' + x.n + '</b> ' + rarityTag(x.r) + '<div class="mini">' + x.d + '<br>נמכר רק בחורף — אחרי זה הוא נעלם מהחנות!</div></div></div>' +
-          (owned ? '<button class="in-bag" data-a="tab" data-v="bag">✔ בתיק — שלך לתמיד!</button>' : '<button class="btn" data-a="buyEvent" data-v="' + x.id + '" ' + (s.gems < x.price ? 'disabled' : '') + '>קנייה ב־' + x.price + '💎</button>') + '</div>';
-      });
+      const ch = GM.CHESTS.find((c) => c.event === ev.id);
+      const list = GM.SKIN_INFO.filter((x) => x.event === ev.id), have = list.filter((x) => s.owned.includes(x.id)).length;
+      if (ch) h += '<div class="card event-card"><div class="ev-head">' + ev.e + ' ' + ev.n + ' — לזמן מוגבל! <span class="ev-time">⏳ עוד ' + ev.daysLeft + ' ימים</span></div>' +
+        '<div class="row"><span class="chest-pic">' + chestSvg(ch.id, 84) + '</span><div class="grow"><b style="font-size:18px">' + ch.n + '</b><div class="mini">הדרך <b>היחידה</b> להשיג את סקיני החורף! בכל תיבה יוצא סקין חורף אחד (או יהלומים).<br>נמכרת רק בחורף — אחרי זה היא נעלמת!</div></div></div>' +
+        '<p class="mini" style="margin:8px 0 4px">❄️ אספת ' + have + ' מתוך ' + list.length + ' סקיני חורף</p><div class="skin-grid">' +
+        list.map((x) => skinCard(x.id, x.n, 'רק מתיבת חורף', x.r, s.owned.includes(x.id), false)).join('') + '</div>' +
+        '<button class="btn" style="margin-top:10px" data-a="openChest" data-v="' + ch.id + '" ' + (s.gems < ch.price ? 'disabled' : '') + '>❄️ לפתוח תיבת חורף (' + ch.price + '💎)</button></div>';
     }
     const sections = [['consumable', 'שדרוגים'], ['chest', '🎁 תיבות הפתעה'], ['skin', '🎨 האוסף שלי — סקינים לפאי'], ['streak', '🔥 סקינים של רצף'], ['hat', 'אביזרים לפאי'], ['theme', 'ערכות צבע'], ['dance', '💃 ריקודי ניצחון (פאי רוקד אחרי שיעור מושלם)']];
     sections.forEach(([kind, title]) => {
@@ -745,7 +847,8 @@
   const CHEST_LOOK = {
     chest_wood: { body: '#a16207', dark: '#713f12', band: '#78350f', lock: '#fbbf24', glow: 'rgba(251,191,36,.5)' },
     chest_silver: { body: '#94a3b8', dark: '#475569', band: '#e2e8f0', lock: '#38bdf8', glow: 'rgba(56,189,248,.6)' },
-    chest_legend: { body: '#7c3aed', dark: '#4c1d95', band: '#facc15', lock: '#f43f5e', glow: 'rgba(250,204,21,.8)' }
+    chest_legend: { body: '#7c3aed', dark: '#4c1d95', band: '#facc15', lock: '#f43f5e', glow: 'rgba(250,204,21,.8)' },
+    chest_winter: { body: '#38bdf8', dark: '#0369a1', band: '#f8fafc', lock: '#e0f2fe', glow: 'rgba(186,230,253,.8)' }
   };
   function chestSvg(id, size, open) {
     const c = CHEST_LOOK[id];
@@ -758,7 +861,8 @@
       '<rect x="12" y="56" width="76" height="5" fill="' + c.dark + '" opacity=".35"/>' +
       '<rect x="44" y="44" width="12" height="44" fill="' + c.band + '"/>' + lid +
       (open ? '' : '<rect x="42" y="40" width="16" height="16" rx="4" fill="' + c.lock + '" stroke="' + c.dark + '" stroke-width="2"/><circle cx="50" cy="47" r="2.5" fill="' + c.dark + '"/>') +
-      (id === 'chest_legend' ? '<text x="16" y="38" font-size="12">✨</text><text x="74" y="30" font-size="10">✨</text>' : '') + '</svg>';
+      (id === 'chest_legend' ? '<text x="16" y="38" font-size="12">✨</text><text x="74" y="30" font-size="10">✨</text>' : '') +
+      (id === 'chest_winter' ? (open ? '' : '<path d="M14 44 Q24 36 34 42 Q44 34 54 40 Q66 34 76 40 Q84 36 86 44 Z" fill="#fff"/>') + '<path d="M12 88 L18 96 M88 88 L82 96" stroke="#e0f2fe" stroke-width="3"/><text x="18" y="76" font-size="12" fill="#fff">❄</text><text x="66" y="80" font-size="10" fill="#fff">❄</text>' : '') + '</svg>';
   }
   function oddsText(ch) {
     const total = Object.values(ch.odds).reduce((a, b) => a + b, 0);
@@ -768,7 +872,7 @@
   }
   function chestsHtml() {
     const s = S();
-    return GM.CHESTS.map((ch) => '<div class="shop-item chest-item ' + ch.id + '"><span class="chest-pic">' + chestSvg(ch.id, 64) + '</span><div class="grow"><b>' + ch.n + '</b><div class="mini">' + oddsText(ch) + '</div></div>' +
+    return GM.CHESTS.filter((ch) => !ch.event).map((ch) => '<div class="shop-item chest-item ' + ch.id + '"><span class="chest-pic">' + chestSvg(ch.id, 64) + '</span><div class="grow"><b>' + ch.n + '</b><div class="mini">' + oddsText(ch) + '</div></div>' +
       '<button class="btn small" data-a="openChest" data-v="' + ch.id + '" ' + (s.gems < ch.price ? 'disabled' : '') + '>' + ch.price + '💎</button></div>').join('') +
       '<p class="mini" style="text-align:center">סקין שכבר יש לך הופך לחצי מהערך שלו ביהלומים 💎</p>';
   }
@@ -852,7 +956,7 @@
     const a = audio(); if (!a) return;
     const t0 = a.currentTime + 0.01;
     if (t === 'shake') { for (let i = 0; i < 8; i++) noise(a, t0 + i * 0.16, 0.06, 0.35 + i * 0.05, 900 + i * 120); return; }
-    const big = { common: 0, rare: 1, epic: 2, legendary: 3, gems: 1 }[t] || 0;
+    const big = { common: 0, rare: 1, epic: 2, legendary: 3, gems: 1, event: 2 }[t] || 0;
     noise(a, t0, 0.35, 0.5, 2500);
     [523, 659, 784, 1046, 1318, 1568].slice(0, 3 + big).forEach((f, i) => osc(a, f, t0 + 0.05 + i * 0.08, 0.35, 'triangle', 0.13));
     if (big >= 2) [1046, 1318, 1568, 2093].forEach((f) => osc(a, f, t0 + 0.6, 0.9, 'sine', 0.07));
@@ -870,7 +974,7 @@
     chestFx('shake');
     setTimeout(() => {
       const r = res.kind === 'gems' ? 'gems' : res.rarity;
-      const color = res.kind === 'gems' ? '#06b6d4' : GM.RARITY[res.rarity].c;
+      const color = res.kind === 'gems' ? '#06b6d4' : res.rarity === 'event' ? '#38bdf8' : GM.RARITY[res.rarity].c;
       el.classList.add('revealed'); el.style.setProperty('--rc', color);
       chestFx(r);
       let inner = '<div class="co-chest opened">' + chestSvg(id, 120, true) + '</div>';
@@ -887,7 +991,8 @@
         (again ? '<button class="btn" data-a="chestAgain" data-v="' + id + '">עוד אחת! (' + ch.price + '💎)</button>' : '') +
         '<button class="btn ghost" data-a="chestClose">סגירה</button></div>';
       el.querySelector('.co-box').innerHTML = inner;
-      const big = { common: 25, rare: 60, epic: 110, legendary: 170, gems: 60 }[r];
+      const big = { common: 25, rare: 60, epic: 110, legendary: 170, gems: 60, event: 130 }[r];
+      if (r === 'event') themeRush(26, 'down', ['❄️', '❄️', '✨']);
       confetti(big);
       burst(innerWidth / 2, innerHeight * 0.42, 24, 160, res.kind === 'gems' ? ['💎', '✨'] : ['⭐', '✨']);
       if (r === 'epic' || r === 'legendary') fireworks(r === 'legendary' ? 6 : 3);

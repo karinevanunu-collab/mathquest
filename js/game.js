@@ -231,6 +231,30 @@
     { id: 'skin_ice', n: 'פאי קרח', d: 'קפוא ונוצץ ❄️', r: 'epic', value: 300 },
     { id: 'skin_robot', n: 'פאי רובוט', d: 'מתכת, ברגים ואנטנה מהבהבת 🤖', r: 'legendary', value: 600 },
     { id: 'skin_fire', n: 'פאי אש', d: 'עם להבה בוערת על הראש 🔥', r: 'legendary', value: 600 },
+    // 🐱 animals
+    { id: 'skin_cat', n: 'פאי חתול', d: 'אוזניים מחודדות ושפם 🐱', r: 'common', value: 60 },
+    { id: 'skin_panda', n: 'פאי פנדה', d: 'שחור־לבן וחמוד 🐼', r: 'common', value: 60 },
+    { id: 'skin_frog', n: 'פאי צפרדע', d: 'ירוק עם נקודות 🐸', r: 'common', value: 60 },
+    { id: 'skin_bunny', n: 'פאי ארנב', d: 'אוזניים ארוכות ושיני ארנב 🐰', r: 'rare', value: 120 },
+    { id: 'skin_dino', n: 'פאי דינוזאור', d: 'קוצים על הגב וזנב 🦖', r: 'rare', value: 160 },
+    { id: 'skin_lion', n: 'פאי אריה', d: 'רעמה זהובה של מלך 🦁', r: 'epic', value: 300 },
+    { id: 'skin_unicorn', n: 'פאי חד־קרן', d: 'קרן זהב ורעמת קשת 🦄', r: 'legendary', value: 600 },
+    // 🦸 heroes & characters
+    { id: 'skin_chef', n: 'פאי שף', d: 'כובע טבחים לבן 👨‍🍳', r: 'common', value: 60 },
+    { id: 'skin_pirate', n: 'פאי פיראט', d: 'רטייה ובנדנה אדומה 🏴‍☠️', r: 'rare', value: 120 },
+    { id: 'skin_detective', n: 'פאי בלש', d: 'כובע בלשים וזכוכית מגדלת 🔍', r: 'rare', value: 160 },
+    { id: 'skin_wizard', n: 'פאי מכשף', d: 'זקן לבן ושרביט קסמים 🪄', r: 'epic', value: 300 },
+    { id: 'skin_knight', n: 'פאי אביר', d: 'קסדה, מגן וחרב ⚔️', r: 'epic', value: 300 },
+    { id: 'skin_rockstar', n: 'פאי כוכב רוק', d: 'מיקרופון ותווים מעופפים 🎤', r: 'epic', value: 300 },
+    { id: 'skin_astro', n: 'פאי אסטרונאוט', d: 'קסדת חלל וכוכבים 🚀', r: 'legendary', value: 600 },
+    // 🍕 food
+    { id: 'skin_melon', n: 'פאי אבטיח', d: 'אדום עם גרעינים 🍉', r: 'common', value: 60 },
+    { id: 'skin_cupcake', n: 'פאי קאפקייק', d: 'קצפת ודובדבן 🧁', r: 'common', value: 60 },
+    { id: 'skin_pizza', n: 'פאי פיצה', d: 'עם פפרוני וזיתים 🍕', r: 'rare', value: 120 },
+    { id: 'skin_donut', n: 'פאי דונאט', d: 'ציפוי ורוד וסוכריות 🍩', r: 'rare', value: 120 },
+    { id: 'skin_burger', n: 'פאי המבורגר', d: 'לחמנייה, חסה וקציצה 🍔', r: 'rare', value: 160 },
+    { id: 'skin_icecream', n: 'פאי גלידה', d: 'כדור גלידה ודובדבן 🍦', r: 'epic', value: 300 },
+    { id: 'skin_sushi', n: 'פאי סושי', d: 'אורז, סלמון ואצה 🍣', r: 'epic', value: 300 },
     // streak-only (never in chests)
     { id: 'skin_galaxy', n: 'פאי גלקסיה', d: 'חלל עם כוכבים מנצנצים 🌌', r: 'mythic', streak: 50 },
     { id: 'skin_rainbow', n: 'פאי קשת', d: 'צבעי הקשת מסתובבים 🌈', r: 'mythic', streak: 75 },
@@ -238,8 +262,12 @@
     // secret: only with the creator's code (see SECRET_CODES)
     { id: 'skin_creator', n: 'פאי היוצר', d: 'המתכנת שבנה את המשחק 💻', r: 'creator', secret: true },
     { id: 'skin_hero', n: 'פאי גיבור-על', d: 'האחים של היוצר 🦸', r: 'family', secret: true },
-    // season events: sold in the shop only during their season (never in chests)
-    { id: 'skin_snow', n: 'פאי שלגיה', d: 'כובע צמר, צעיף ופתיתי שלג ❄️', r: 'event', secret: true, event: 'winter', price: 400 }
+    // season events: only from the winter chest, only in winter (never in the other chests)
+    { id: 'skin_snow', n: 'פאי שלגיה', d: 'כובע צמר, צעיף ופתיתי שלג ❄️', r: 'event', secret: true, event: 'winter', value: 250 },
+    { id: 'skin_penguin', n: 'פאי פינגווין', d: 'בטן לבנה ומקור כתום 🐧', r: 'event', secret: true, event: 'winter', value: 250 },
+    { id: 'skin_snowman', n: 'פאי איש שלג', d: 'כובע צילינדר ואף גזר ⛄', r: 'event', secret: true, event: 'winter', value: 250 },
+    { id: 'skin_polar', n: 'פאי דוב קוטב', d: 'לבן ורך מהקוטב הצפוני 🐻‍❄️', r: 'event', secret: true, event: 'winter', value: 250 },
+    { id: 'skin_skater', n: 'פאי מחליק', d: 'מחממי אוזניים ומחליקי קרח ⛸️', r: 'event', secret: true, event: 'winter', value: 250 }
   ];
   // which season event is on right now (winter = December–February)
   function seasonEvent(d) {
@@ -361,7 +389,9 @@
   const CHESTS = [
     { id: 'chest_wood', n: 'תיבת עץ', price: 100, gems: 0.55, gemRange: [40, 160], odds: { common: 75, rare: 20, epic: 5, legendary: 0 } },
     { id: 'chest_silver', n: 'תיבת כסף', price: 400, gems: 0.35, gemRange: [200, 650], odds: { common: 30, rare: 40, epic: 25, legendary: 5 } },
-    { id: 'chest_legend', n: 'תיבת אגדה', price: 1000, gems: 0.2, gemRange: [700, 1800], odds: { common: 0, rare: 25, epic: 45, legendary: 30 } }
+    { id: 'chest_legend', n: 'תיבת אגדה', price: 1000, gems: 0.2, gemRange: [700, 1800], odds: { common: 0, rare: 25, epic: 45, legendary: 30 } },
+    // ❄️ the ONLY way to get the winter skins — sold only in winter
+    { id: 'chest_winter', n: 'תיבת חורף', price: 350, gems: 0.25, gemRange: [100, 300], odds: { event: 100 }, event: 'winter' }
   ];
   function pickWeighted(obj, r) {
     const total = Object.values(obj).reduce((a, b) => a + b, 0);
@@ -374,6 +404,7 @@
     rand = rand || Math.random;
     const ch = CHESTS.find((c) => c.id === id);
     if (!ch) return 'אין תיבה כזאת';
+    if (ch.event) { const ev = seasonEvent(); if (!ev || ev.id !== ch.event) return 'האירוע הסתיים 😢 התיבה תחזור בחורף הבא'; }
     if (S.gems < ch.price) return 'אין מספיק יהלומים';
     S.gems -= ch.price;
     S.stats.chestsOpened = (S.stats.chestsOpened || 0) + 1;
@@ -383,7 +414,7 @@
       S.gems += g; res = { kind: 'gems', gems: g };
     } else {
       const rarity = pickWeighted(ch.odds, rand());
-      const pool = SKIN_INFO.filter((x) => x.r === rarity && !x.streak && !x.secret);
+      const pool = ch.event ? SKIN_INFO.filter((x) => x.event === ch.event) : SKIN_INFO.filter((x) => x.r === rarity && !x.streak && !x.secret);
       const sk = pool[Math.floor(rand() * pool.length)];
       if (S.owned.includes(sk.id)) { const g = Math.round(sk.value / 2); S.gems += g; res = { kind: 'skin', skin: sk.id, rarity, dup: true, gems: g }; }
       else { S.owned.push(sk.id); res = { kind: 'skin', skin: sk.id, rarity, dup: false, gems: 0 }; }
