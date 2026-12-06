@@ -740,7 +740,7 @@
     let h = '<div class="hero">' + mascot(74, 'happy') + '<div class="bubble">' + greet +
       '<div class="goal"><div class="row mini"><span class="grow">יעד יומי</span><span>' + Math.min(tx, goal) + ' / ' + goal + ' XP' + (tx >= goal ? ' ✅' : '') + '</span></div>' +
       '<div class="bar"><i style="width:' + Math.min(100, (tx / goal) * 100) + '%"></i></div></div></div></div>';
-    h += installCardHtml() + qodCardHtml() + petCardHtml();
+    h += installCardHtml() + qodCardHtml() + petCardHtml() + inviteCardHtml();
     if (!s.placementDone) h += '<div class="card row"><span class="big-emoji">📝</span><div class="grow"><b>מבחן מיקום</b><div class="mini">דלג ישר לרמה שלך</div></div><button class="btn small" data-a="startPlacement">התחל</button></div>';
     const curId = GM.currentSkill();
     MQ.WORLDS.forEach((w) => {
@@ -1060,6 +1060,7 @@
     }
     h += '<div class="card row"><span class="big-emoji">📊</span><div class="grow"><h3 style="margin:0">הדוח השבועי</h3><div class="mini">כמה תרגלת, במה אתה חזק ומה כדאי לחזק — אפשר להראות להורים או למורה</div></div><button class="btn small" data-a="weekReport">לדוח</button></div>';
     h += certsCardHtml();
+    h += '<div class="grid2" style="margin:0 0 14px"><button class="btn ghost" data-a="news">🎁 מה חדש</button><button class="btn ghost" data-a="invite">📣 הזמן חבר</button></div>';
     h += '<div class="card"><h3>💾 גיבוי והעברה לאייפון</h3><p class="mini" style="line-height:1.6">ההתקדמות נשמרת על המכשיר הזה. כדי להעביר אותה למכשיר אחר: מעתיקים את קוד הגיבוי, ובמכשיר החדש לוחצים "שחזור" ומדביקים.</p>' +
       '<div class="grid2"><button class="btn small ghost" data-a="export">📤 קוד גיבוי</button><button class="btn small ghost" data-a="import">📥 שחזור</button></div></div>';
     h += '<div style="text-align:center;margin:20px 0"><button class="btn small ghost" style="color:var(--bad)" data-a="reset">איפוס כל ההתקדמות</button></div>';
@@ -3291,6 +3292,42 @@
     } catch (e) { /* broken link — ignore */ }
   }
 
+  /* ===================== 📣 what's new + invite a friend ===================== */
+  // to announce new things: add a line at the top of NEWS and raise NEWS_VER by 1
+  const NEWS_VER = 1;
+  const NEWS = [
+    ['🏆', 'ליגה שבועית', 'מתחרים עם ילדים אחרים — רק עם כינוי! פרסים של עד 300💎'],
+    ['🎮', 'משחקים חדשים', 'מבוך המספרים, מספרים נופלים ותחנת השברים'],
+    ['🐉', 'טיפול בחיית המחמד', 'מאכילים, מלטפים, קונים אביזרים ובוחרים סוג חיה'],
+    ['❓', 'שאלת היום', 'שאלה אחת כל יום — 25💎, ובונוס על רצף של שבוע'],
+    ['⏳', 'מכונת הזמן', 'חידות של מתמטיקאים מפורסמים מההיסטוריה'],
+    ['✏️', 'יוצר השאלות', 'כותבים שאלה ושולחים לחבר לפתור'],
+    ['🎭', 'תיבת פורים', 'סקינים מיוחדים של פורים — רק לזמן מוגבל!'],
+  ];
+  const SITE_URL = 'https://karinevanunu-collab.github.io/mathquest/';
+  function newsSheet() {
+    S().seenNews = NEWS_VER; GM.save();
+    sheet('<div style="text-align:center"><div style="font-size:50px">🎁</div><h3 style="margin:2px 0 10px">מה חדש במשחק?</h3></div>' +
+      '<div class="news-list">' + NEWS.map(([e, t, d]) => '<div class="news-row"><span class="news-e">' + e + '</span><div><b>' + t + '</b><div class="mini">' + d + '</div></div></div>').join('') + '</div>' +
+      '<button class="btn gold" style="margin-top:12px" data-a="closeSheet">יאללה, לשחק! 🚀</button>' +
+      '<button class="btn ghost" style="margin-top:8px" data-a="invite">📣 להזמין חבר</button>', true);
+  }
+  act.news = () => newsSheet();
+  function inviteCardHtml() {
+    return '<div class="card row invite-card"><span class="big-emoji">📣</span><div class="grow"><b>הזמן חבר!</b><div class="mini">שלח לחבר את המשחק ותתחרו בליגה</div></div><button class="btn small gold" data-a="invite">לשלוח</button></div>';
+  }
+  const INVITE_TXT = 'בוא לשחק איתי במתמטיקוויסט! 🧮🚀 משחק מתמטיקה בעברית מכיתה א׳ עד י״ב, עם ליגה, חיית מחמד ומשחקים. בחינם:';
+  act.invite = () => {
+    if (navigator.share) { navigator.share({ title: 'מתמטיקוויסט', text: INVITE_TXT, url: SITE_URL }).catch(() => {}); return; }
+    sheet('<div style="text-align:center"><div style="font-size:50px">📣</div><h3 style="margin:2px 0">הזמן חבר</h3><p class="mini">שולחים את הקישור לחבר, והוא יכול להתחיל לשחק מיד.</p>' +
+      '<input class="input" id="qmUrl" dir="ltr" readonly value="' + SITE_URL + '">' +
+      '<div class="grid2" style="margin-top:8px"><a class="btn gold" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(INVITE_TXT + ' ' + SITE_URL) + '">💬 וואטסאפ</a><button class="btn" data-a="qmCopy">📋 להעתיק</button></div>' +
+      '<button class="btn ghost" style="margin-top:8px" data-a="closeSheet">סגירה</button></div>', true);
+  };
+  // brand-new players don't need the "what's new" window
+  if (!S().onboarded) { S().seenNews = NEWS_VER; GM.save(); }
+  const newsDue = () => S().onboarded && (S().seenNews || 0) < NEWS_VER && !location.hash;
+
   window.MQUI = { render, act, get session() { return session; } };
   render();
   GM.statsPing();
@@ -3299,5 +3336,6 @@
     history.replaceState(null, '', location.pathname + location.search);
     setTimeout(installFlow, 1200);
   }
+  if (newsDue()) setTimeout(() => { if (!session && !document.getElementById('ovl')) newsSheet(); }, 1500);
   qmFromHash();
 })();
