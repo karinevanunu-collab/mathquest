@@ -48,7 +48,24 @@
   function worldUnlocked(w) {
     const i = MQ.WORLDS.findIndex((x) => x.id === w);
     if (i === 0 || S.unlockedWorlds.includes(w)) return true;
-    return skillsOf(MQ.WORLDS[i - 1].id).every((s) => sk(s.id).lvl >= 1);
+    // a world already started stays open (players from before the end-of-world test)
+    if (skillsOf(w).some((s) => sk(s.id).lvl >= 1)) return true;
+    // otherwise: pass the end-of-world test of the world before
+    return gatePassed(MQ.WORLDS[i - 1].id);
+  }
+  /* 🚪 end-of-world test: 10 questions, 90+ opens the next world */
+  const GATE_N = 10, GATE_PASS = 90, GATE_PRIZE = 100;
+  const gateReady = (w) => skillsOf(w).every((s) => sk(s.id).lvl >= 1);
+  const gatePassed = (w) => !!(S.gates && S.gates[w] && S.gates[w].pass);
+  function gateResult(w, score) {
+    S.gates = S.gates || {};
+    const old = S.gates[w] || {}, pass = score >= GATE_PASS, first = pass && !old.pass;
+    S.gates[w] = { pass: !!(old.pass || pass), best: Math.max(old.best || 0, score), tries: (old.tries || 0) + 1, date: today() };
+    const i = MQ.WORLDS.findIndex((x) => x.id === w), next = MQ.WORLDS[i + 1];
+    if (pass && next && !S.unlockedWorlds.includes(next.id)) S.unlockedWorlds.push(next.id);
+    if (first) S.gems += GATE_PRIZE;
+    save();
+    return { pass, first, gems: first ? GATE_PRIZE : 0, next };
   }
   function skillUnlocked(id) {
     const s = MQ.skillById[id];
@@ -528,7 +545,7 @@
   }
 
   MQ.game = {
-    get S() { return S; }, save, today, dayDiff, playerLevel, lvlStart, sk, skillsOf, worldUnlocked, skillUnlocked, worldProgress, currentSkill, setStartWorld, statsPing, statsNewPlayer, track,
+    get S() { return S; }, save, today, dayDiff, playerLevel, lvlStart, sk, skillsOf, worldUnlocked, GATE_N, GATE_PASS, GATE_PRIZE, gateReady, gatePassed, gateResult, skillUnlocked, worldProgress, currentSkill, setStartWorld, statsPing, statsNewPlayer, track,
     refreshStreak, ensureQuests, questInfo, ACH, SHOP, buy, boostOn, multFor, addXp, todayXp, recordAnswer, finishLesson, finishLightning,
     applyPlacement, exportCode, importCode, reset, checkAch, MAX_LVL, LESSONS_PER_LVL, LESSON_LEN, GOAL_GEMS,
     RARITY, SKIN_INFO, skinInfo, CHESTS, openChest, redeemCode, codeHash,

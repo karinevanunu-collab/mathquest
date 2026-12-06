@@ -639,7 +639,7 @@
           (un ? sk.icon : '🔒') + (un && st.lvl > 0 ? '<span class="lvl">' + (gold ? '👑' : '⭐' + st.lvl) + '</span>' : '') + '</button></div>' +
           '<div class="node-label">' + sk.name + '</div></div>';
       });
-      if (open) h += bossNodeHtml(w);
+      if (open) h += bossNodeHtml(w) + gateNodeHtml(w);
       if (open) { const P = pieInfo(w.id), full = P.done >= P.n; h += '<button class="pie-mini' + (full ? ' full' : '') + (full && !(s.pies || {})[w.id] ? ' new' : '') + '" data-a="pie" data-v="' + w.id + '">' + pieSvg(P.n, P.done, 54) + '<span>' + (full ? (((s.pies || {})[w.id]) ? '🥧 סוד π' : '🤫 סוד חדש!') : P.done + '/' + P.n) + '</span></button>'; }
       h += '</div></div>';
     });
@@ -653,7 +653,7 @@
     const acc = st.total ? Math.round((st.correct / st.total) * 100) + '%' : '—';
     let body = '<div class="row"><span style="font-size:46px">' + sk.icon + '</span><div class="grow"><h3>' + sk.name + '</h3><div class="mini">' + w.name + ' · ' + w.sub + '</div></div></div>';
     if (!un) {
-      body += '<p style="margin:16px 0;line-height:1.6">🔒 הנושא נעול. ' + (GM.worldUnlocked(sk.world) ? 'סיימו את הנושא הקודם (רמה 1) כדי לפתוח אותו.' : 'העולם הזה נעול — סיימו את העולם הקודם או עשו <b>מבחן קפיצה</b>.') + '</p>';
+      body += '<p style="margin:16px 0;line-height:1.6">🔒 הנושא נעול. ' + (GM.worldUnlocked(sk.world) ? 'סיימו את הנושא הקודם (רמה 1) כדי לפתוח אותו.' : 'העולם הזה נעול — עוברים את <b>מבחן סוף העולם</b> הקודם, או עושים <b>מבחן קפיצה</b>.') + '</p>';
       if (!GM.worldUnlocked(sk.world)) body += '<button class="btn gold" data-a="jump" data-v="' + sk.world + '">🚀 מבחן קפיצה</button>';
     } else {
       body += '<div style="margin:16px 0 6px;font-size:22px;letter-spacing:3px">' + Array.from({ length: GM.MAX_LVL }, (_, i) => (i < st.lvl ? (gold ? '👑' : '⭐') : '<span style="opacity:.25">⭐</span>')).join('') + '</div>';
@@ -1412,11 +1412,11 @@
   const gradeTier = (sc) => (sc >= 90 ? 1 : sc >= 75 ? 2 : sc >= 55 ? 3 : 4);
   const gradeWord = (sc) => (sc >= 95 ? 'מצוין מאוד! 🏆' : sc >= 85 ? 'מצוין! 🌟' : sc >= 75 ? 'טוב מאוד! 👍' : sc >= 65 ? 'טוב 🙂' : sc >= 55 ? 'מספיק — כדאי לתרגל עוד 💪' : 'צריך עוד תרגול — אתה תצליח! 💪');
   // questions spread evenly over the chosen topics
-  function examQuestions(n, hard) {
-    const ids = rng.shuffle(examState().skills.slice()), list = [];
+  function examQuestions(n, hard, from) {
+    const ids = rng.shuffle((from || examState().skills).slice()), list = [];
     for (let i = 0; i < n; i++) {
       const id = ids[i % ids.length], lv = GM.sk(id).lvl;
-      const d = hard ? Math.min(3, Math.max(2, MQ.diffForLevel(Math.max(lv, 2)))) : Math.max(1, Math.min(3, MQ.diffForLevel(lv + 1)));
+      const d = hard === 'gate' ? Math.max(1, Math.min(3, MQ.diffForLevel(lv))) : hard ? Math.min(3, Math.max(2, MQ.diffForLevel(Math.max(lv, 2)))) : Math.max(1, Math.min(3, MQ.diffForLevel(lv + 1)));
       list.push({ skill: id, d });
     }
     return genQuestions(rng.shuffle(list));
@@ -1453,6 +1453,7 @@
   function examEnd(timeUp) {
     const s = session; if (!s || s.kind !== 'exam') return;
     clearInterval(s.timer); MQScratch.reset();
+    if (s.gate) return gateEnd(s);
     const n = s.queue.length, c = s.correct, used = Math.round((Date.now() - s.start) / 1000), secs = s.limit ? Math.min(used, s.limit / 1000) : used;
     const score = Math.round((c / n) * 100);
     // per topic
@@ -1497,6 +1498,59 @@
     const old = document.getElementById('cert'); if (old) old.remove();
     document.body.appendChild(el);
     el.querySelectorAll('details').forEach((d) => { d.open = true; });
+  }
+
+  /* ===================== 🚪 end-of-world test: 10 questions, 90+ opens the next world ===================== */
+  function gateNodeHtml(w) {
+    const ready = GM.gateReady(w.id), g = (S().gates || {})[w.id], passed = GM.gatePassed(w.id);
+    const i = MQ.WORLDS.indexOf(w), next = MQ.WORLDS[i + 1];
+    const label = passed ? '✅ עברת את המבחן · ' + g.best : ready ? (g ? '🚪 מבחן מעבר · שיא: ' + g.best : '🚪 מבחן מעבר' + (next ? ' ל' + next.name : ' סיום')) : '🚪 מבחן סוף עולם';
+    return '<div class="gate-node ' + (ready ? '' : 'locked ') + (passed ? 'passed' : '') + '" style="--c:' + w.color + ';--cd:' + w.dark + '">' +
+      '<button class="gate-btn" data-a="' + (ready ? 'gate' : 'gateLocked') + '" data-v="' + w.id + '"><span class="gate-e">' + (passed ? '🎓' : ready ? '📝' : '🔒') + '</span></button>' +
+      '<div class="node-label">' + label + '</div></div>';
+  }
+  function gateSheet(wid) {
+    const w = worldOf(wid), i = MQ.WORLDS.indexOf(w), next = MQ.WORLDS[i + 1], g = (S().gates || {})[wid];
+    sheet('<div style="text-align:center"><div style="font-size:64px">📝</div><h3>מבחן סוף ' + esc(w.name) + '</h3>' +
+      '<p style="line-height:1.7">' + GM.GATE_N + ' שאלות מכל הנושאים של העולם, בלי שעון ובלי רמזים.<br>צריך <b>' + GM.GATE_PASS + ' ומעלה</b> כדי לעבור' + (next ? ' ל<b>' + esc(next.name) + '</b>' : '') + '.<br>את התשובות רואים רק בסוף.</p>' +
+      (g ? '<p class="mini">השיא שלך: <b>' + g.best + '</b> · ניסיונות: ' + g.tries + '</p>' : '<p class="mini">מעבר ראשון = 💎 ' + GM.GATE_PRIZE + ' יהלומים</p>') +
+      '<button class="btn gold" data-a="gateGo" data-v="' + wid + '">📝 אני מוכן, להתחיל!</button><button class="btn ghost" data-a="closeSheet" style="margin-top:8px">עוד לא</button></div>', true);
+  }
+  function startGate(wid) {
+    closeSheet();
+    if (!GM.gateReady(wid)) return;
+    const ids = GM.skillsOf(wid).map((x) => x.id);
+    startSession('exam', { gate: wid, queue: examQuestions(GM.GATE_N, 'gate', ids), log: [], limit: 0 });
+    setTimeout(() => banner('📝 מבחן סוף עולם — בהצלחה!<small>צריך ' + GM.GATE_PASS + ' כדי לעבור · את התשובות רואים בסוף</small>', 't1'), 200);
+  }
+  function gateEnd(s) {
+    const wid = s.gate, w = worldOf(wid);
+    const n = s.queue.length, c = s.correct, score = Math.round((c / n) * 100);
+    const by = {};
+    s.log.forEach((x) => { const o = by[x.q.skill] = by[x.q.skill] || { c: 0, n: 0 }; o.n++; if (x.ok) o.c++; });
+    S().mistakes = (S().mistakes || []).concat(s.log.filter((x) => !x.ok).map((x) => x.q.skill)).slice(-40);
+    const r = GM.gateResult(wid, score);
+    const R = { score, n, c, secs: Math.round((Date.now() - s.start) / 1000), timeUp: false, by, gems: r.gems, log: s.log, rest: [] };
+    lastExam = R;
+    session = null;
+    const tier = gradeTier(score);
+    let h = '<div class="screen"><div class="scroll" style="padding-bottom:30px"><div class="end exam-end">';
+    if (r.pass) {
+      h += danceHtml(S().dance || 'dance_wiggle', 110) + '<div class="exam-grade g1"><b>' + score + '</b><small>עברת! 🎓</small></div>' +
+        '<h2 style="margin:6px 0">' + (r.next ? 'העולם ' + esc(r.next.name) + ' פתוח בשבילך! ' + r.next.emoji : 'סיימת את כל העולמות! 👑') + '</h2>' +
+        '<p class="mini">' + c + ' נכונות מתוך ' + n + '</p>' + (r.gems ? '<div class="reward-line">💎 +' + r.gems + ' יהלומים</div>' : '');
+    } else {
+      const weak = Object.keys(by).filter((id) => by[id].c < by[id].n).sort((a, b) => by[a].c / by[a].n - by[b].c / by[b].n);
+      h += mascot(110, 'sad') + '<div class="exam-grade g' + tier + '"><b>' + score + '</b><small>עוד לא ' + GM.GATE_PASS + ' — כמעט! 💪</small></div>' +
+        '<p class="mini">' + c + ' נכונות מתוך ' + n + ' · צריך ' + Math.ceil((GM.GATE_PASS / 100) * n) + ' כדי לעבור</p>' +
+        '<div class="card gate-weak"><h3>🎯 כדאי לחזור על:</h3>' + weak.map((id) => { const x = MQ.skillById[id]; return '<button class="gw-row" data-a="skill" data-v="' + id + '"><span>' + x.icon + ' ' + esc(x.name) + '</span><b class="bad">' + by[id].c + '/' + by[id].n + '</b><span class="gw-go">לתרגל ←</span></button>'; }).join('') +
+        '<div class="mini" style="margin-top:6px">מתרגלים, ואז מנסים שוב מתי שרוצים 🙂</div></div>';
+    }
+    h += examDetailsHtml(R) +
+      '<div class="grid2" style="margin-top:14px">' + (r.pass ? '<button class="btn" data-a="home">🗺️ למסלול</button>' : '<button class="btn gold" data-a="gate" data-v="' + wid + '">🔁 לנסות שוב</button>') +
+      '<button class="btn ghost" data-a="' + (r.pass ? 'examPrint' : 'home') + '">' + (r.pass ? '🖨️ להדפיס' : '🗺️ למסלול') + '</button></div></div></div></div>';
+    app.innerHTML = h; keyHandler = null; window.scrollTo(0, 0);
+    if (r.pass) { sfx.win(); confetti(150); fireworks(4); danceTune(); } else sfx.bad();
   }
 
   /* ===================== 💃 victory dances ===================== */
@@ -1789,7 +1843,7 @@
     if (s.kind === 'jump') tag = '🚀 מבחן קפיצה · ' + skill.name;
     if (s.kind === 'boss') tag = '⚔️ קרב בוס · ' + skill.name;
     if (s.kind === 'duo') tag = '⚔️ קרב חברים · ' + skill.name;
-    if (s.kind === 'exam') tag = '📝 מבחן · שאלה ' + (s.idx + 1) + ' מתוך ' + s.queue.length;
+    if (s.kind === 'exam') tag = (s.gate ? '🚪 מבחן סוף ' + worldOf(s.gate).name : '📝 מבחן') + ' · שאלה ' + (s.idx + 1) + ' מתוך ' + s.queue.length;
     if (s.kind === 'practice' && s.exam) tag = '🏋️ תרגול למבחן · ' + skill.icon + ' ' + skill.name;
     let h = '<div class="screen" id="lessonScreen"><div class="lesson-top"><button class="x" data-a="quit">✕</button><div class="bar green"><i style="width:' + progressPct() + '%"></i></div>' +
       (s.kind === 'exam' && s.limit ? '<div class="timer exam-time" id="examTime">⏱️ ' + mmss(examLeft()) + '</div>' : '') +
@@ -2289,9 +2343,12 @@
     world(v) {
       if (GM.worldUnlocked(v)) return;
       const w = worldOf(v); const i = MQ.WORLDS.indexOf(w); const prev = MQ.WORLDS[i - 1];
-      sheet('<div style="font-size:60px">' + w.emoji + '</div><h3>' + w.name + ' נעול</h3><p style="line-height:1.6">כדי לפתוח: מסיימים את כל הנושאים ב' + prev.name + ' (רמה 1), <b>או</b> עוברים מבחן קפיצה — 8 שאלות על ' + prev.name + ', מותר לטעות פעם אחת.</p><button class="btn gold" data-a="jump" data-v="' + v + '">🚀 מבחן קפיצה</button>', true);
+      sheet('<div style="font-size:60px">' + w.emoji + '</div><h3>' + w.name + ' נעול</h3><p style="line-height:1.6">כדי לפתוח: מסיימים את כל הנושאים ב' + prev.name + ' ועוברים את <b>מבחן סוף העולם</b> עם ' + GM.GATE_PASS + ' ומעלה, <b>או</b> עוברים מבחן קפיצה — 8 שאלות על ' + prev.name + ', מותר לטעות פעם אחת.</p><button class="btn gold" data-a="jump" data-v="' + v + '">🚀 מבחן קפיצה</button>', true);
     },
     jump(v) { startJump(v); },
+    gate(v) { gateSheet(v); },
+    gateGo(v) { startGate(v); },
+    gateLocked(v) { sheet('<div style="text-align:center"><div style="font-size:64px">🔒</div><h3>מבחן סוף ' + esc(worldOf(v).name) + '</h3><p style="line-height:1.6">המבחן נפתח כשמסיימים את כל הנושאים בעולם (לפחות רמה 1 בכל נושא).<br>עוברים אותו עם ' + GM.GATE_PASS + ' ומעלה — והעולם הבא נפתח! 🚪</p><button class="btn" data-a="closeSheet">הבנתי! 💪</button></div>', true); },
     startLesson(v) { startLesson(v); },
     pick(v) { const s = session; if (!s || s.locked) return; s.sel = +v; sfx.tap(); document.querySelectorAll('.choice').forEach((b, i) => b.classList.toggle('sel', i === s.sel)); const b = document.getElementById('checkBtn'); if (b) b.disabled = false; },
     key(v) { typeKey(v); },
