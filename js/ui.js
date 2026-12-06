@@ -778,7 +778,7 @@
   /* ===================== challenges ===================== */
   function challengesHtml() {
     const s = S(); GM.ensureQuests();
-    let h = '<h2 class="title">⚡ אתגרים</h2>' + examCardHtml() + wheelCardHtml() + puzzleCardHtml();
+    let h = '<h2 class="title">⚡ אתגרים</h2>' + examCardHtml() + mgCardHtml() + wheelCardHtml() + puzzleCardHtml();
     h += '<div class="card row"><span class="big-emoji">⚡</span><div class="grow"><h3 style="margin:0">ריצת בזק</h3><div class="mini">60 שניות · כמה שיותר תשובות נכונות<br>שיא: <b>' + s.stats.lightningBest + '</b></div></div><button class="btn small gold" data-a="lightning">יאללה!</button></div>';
     const mc = s.mistakes.length;
     h += '<div class="card row"><span class="big-emoji">💪</span><div class="grow"><h3 style="margin:0">חיזוק</h3><div class="mini">' + (mc ? 'תרגול על נושאים שטעית בהם (' + mc + ')' : 'אין טעויות לחזק — מעולה! 🎉') + '</div></div><button class="btn small" data-a="review" ' + (mc ? '' : 'disabled') + '>תרגול</button></div>';
@@ -1658,6 +1658,282 @@
     if (r.pass) { sfx.win(); confetti(150); fireworks(4); danceTune(); } else sfx.bad();
   }
 
+  /* ===================== 🎮 mini games: number maze, falling numbers, fraction station ===================== */
+  function mgState() {
+    const s = S(); s.mg = s.mg || {};
+    ['maze', 'fall', 'frac'].forEach((k) => { s.mg[k] = s.mg[k] || { plays: 0, best: 0, day: '', today: 0 }; });
+    return s.mg;
+  }
+  // diamonds only for the first 5 games of each kind every day
+  function mgReward(kind, gems) {
+    const m = mgState()[kind], t = GM.today();
+    if (m.day !== t) { m.day = t; m.today = 0; }
+    m.today++; m.plays++;
+    const g = m.today <= 5 ? Math.max(0, Math.round(gems)) : 0;
+    S().gems += g; GM.save(); return g;
+  }
+  // how hard: the highest world the player has started (or the world they started from)
+  function mgLevel() {
+    let lv = Math.max(0, MQ.WORLDS.findIndex((w) => w.id === (S().startWorld || 'w1')));
+    MQ.WORLDS.forEach((w, i) => { if (GM.skillsOf(w.id).some((x) => GM.sk(x.id).lvl >= 1)) lv = Math.max(lv, i); });
+    return lv;
+  }
+  const rint = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const fmtN = (n) => (n < 0 ? '−' + -n : String(n));
+  const par = (n) => (n < 0 ? '(' + fmtN(n) + ')' : String(n));
+  function mgQ(lv) {
+    const t = Math.random();
+    if (lv <= 0) { if (t < 0.55) { const a = rint(1, 10), b = rint(1, 10); return { q: a + ' + ' + b, a: a + b }; } const a = rint(5, 20), b = rint(1, a); return { q: a + ' − ' + b, a: a - b }; }
+    if (lv === 1) {
+      if (t < 0.4) { const a = rint(10, 60), b = rint(5, 39); return { q: a + ' + ' + b, a: a + b }; }
+      if (t < 0.7) { const a = rint(20, 99), b = rint(5, a); return { q: a + ' − ' + b, a: a - b }; }
+      const a = rint(2, 5), b = rint(2, 10); return { q: a + ' × ' + b, a: a * b };
+    }
+    if (lv <= 3) {
+      if (t < 0.45) { const a = rint(2, 10), b = rint(2, 10); return { q: a + ' × ' + b, a: a * b }; }
+      if (t < 0.75) { const b = rint(2, 10), c = rint(2, 10); return { q: b * c + ' ÷ ' + b, a: c }; }
+      const a = rint(100, 500), b = rint(50, 400); return { q: a + ' + ' + b, a: a + b };
+    }
+    if (lv <= 5) {
+      if (t < 0.3) { const a = rint(11, 25), b = rint(3, 9); return { q: a + ' × ' + b, a: a * b }; }
+      if (t < 0.55) { const b = rint(3, 12), c = rint(6, 25); return { q: b * c + ' ÷ ' + b, a: c }; }
+      if (t < 0.8) { const a = rint(2, 9), b = rint(2, 9), c = rint(2, 20); return { q: a + ' × ' + b + ' + ' + c, a: a * b + c }; }
+      const a = rint(2, 9) * 10, b = rint(2, 9); return { q: a + ' × ' + b, a: a * b };
+    }
+    if (t < 0.3) { const a = rint(-12, 12), b = rint(-12, 12); return { q: par(a) + ' + ' + par(b), a: a + b }; }
+    if (t < 0.5) { const a = rint(2, 13); return { q: a + '²', a: a * a }; }
+    if (t < 0.75) { const x = rint(2, 12), a = rint(2, 9), b = rint(1, 30); return { q: a + 'x + ' + b + ' = ' + (a * x + b) + ' ⟵ x', a: x }; }
+    const a = rint(-9, -2), b = rint(2, 9); return { q: par(a) + ' × ' + b, a: a * b };
+  }
+  // wrong answers that look right
+  function mgWrong(a, k) {
+    const out = new Set();
+    let guard = 0;
+    while (out.size < k && guard++ < 100) { const w = a + rng.pick([-10, -2, -1, 1, 2, 10, -3, 3, 5, -5]); if (w !== a && (a < 0 || w >= 0)) out.add(w); }
+    return [...out];
+  }
+  function mgTop(title, right) {
+    return '<div class="lesson-top"><button class="x" data-a="mgQuit">✕</button><div class="grow mg-title">' + title + '</div>' + (right || '') + '</div>';
+  }
+  function mgToast(txt, bad) {
+    const t = document.createElement('div'); t.className = 'mg-toast' + (bad ? ' bad' : ''); t.innerHTML = txt;
+    document.body.appendChild(t); setTimeout(() => t.remove(), 1400);
+  }
+  function mgCardHtml() {
+    const m = mgState();
+    const g = (id, e, n, d, best) => '<button class="mg-pick" data-a="mg" data-v="' + id + '"><span class="e">' + e + '</span><b>' + n + '</b><small>' + d + '</small>' + (best ? '<small class="mg-best">🏅 ' + best + '</small>' : '') + '</button>';
+    return '<div class="card"><h3 style="margin-top:0">🎮 משחקים</h3><div class="mg-picks">' +
+      g('maze', '🧩', 'מבוך המספרים', 'פותרים ובוחרים לאן ללכת', m.maze.best ? mmss(m.maze.best) : '') +
+      g('fall', '🌧️', 'נפילת מספרים', 'פותרים לפני שזה נוחת', m.fall.best) +
+      g('frac', '🍕', 'תחנת שברים', 'חותכים פיצות ועוגות', m.frac.best ? m.frac.best + '/8' : '') + '</div></div>';
+  }
+  function mgEnd(e, title, lines, gems, again) {
+    app.innerHTML = '<div class="screen"><div class="scroll"><div class="end">' + e + '<h1>' + title + '</h1>' + lines +
+      (gems ? '<div class="reward-line">💎 +' + gems + ' יהלומים</div>' : '') +
+      '<div class="grid2" style="margin-top:14px"><button class="btn gold" data-a="mg" data-v="' + again + '">🔁 עוד פעם</button><button class="btn ghost" data-a="tab" data-v="challenges">⚡ לאתגרים</button></div></div></div></div>';
+    keyHandler = (ev) => { if (ev.key === 'Enter') act.mg(again); };
+  }
+
+  /* 🧩 number maze: every step, solve and pick the door with the right answer */
+  let MZ = null;
+  const MZ_N = 5;
+  const DIRS = { up: [-1, 0, '⬆️'], down: [1, 0, '⬇️'], left: [0, -1, '⬅️'], right: [0, 1, '➡️'] };
+  function mazeStart() {
+    let r = MZ_N - 1, c = MZ_N - 1; const path = [[r, c]];
+    while (r > 0 || c > 0) { if (r > 0 && (c === 0 || Math.random() < 0.5)) r--; else c--; path.push([r, c]); }
+    MZ = { path, i: 0, hearts: 3, lv: mgLevel(), start: Date.now(), q: null, opts: [] };
+    mazeStep();
+  }
+  function mazeStep() {
+    const [r, c] = MZ.path[MZ.i], [nr, nc] = MZ.path[MZ.i + 1], prev = MZ.path[MZ.i - 1];
+    const good = Object.keys(DIRS).find((k) => DIRS[k][0] === nr - r && DIRS[k][1] === nc - c);
+    const others = rng.shuffle(Object.keys(DIRS).filter((k) => {
+      if (k === good) return false;
+      const rr = r + DIRS[k][0], cc = c + DIRS[k][1];
+      return rr >= 0 && cc >= 0 && rr < MZ_N && cc < MZ_N && !(prev && prev[0] === rr && prev[1] === cc);
+    })).slice(0, 2);
+    MZ.q = mgQ(MZ.lv);
+    const wrongs = mgWrong(MZ.q.a, others.length);
+    MZ.opts = [{ d: good, v: MZ.q.a, ok: true }].concat(others.map((d, i) => ({ d, v: wrongs[i], ok: false })));
+    mazeRender();
+  }
+  function mazeRender(anim) {
+    const [r, c] = MZ.path[MZ.i];
+    const seen = new Set(MZ.path.slice(0, MZ.i + 1).map(([a, b]) => a + ',' + b));
+    let grid = '';
+    for (let y = 0; y < MZ_N; y++) for (let x = 0; x < MZ_N; x++) {
+      const here = y === r && x === c, exit = y === 0 && x === 0;
+      grid += '<div class="mz-cell' + (seen.has(y + ',' + x) ? ' seen' : '') + (here ? ' here' : '') + (exit ? ' exit' : '') + '">' + (here ? mascot(38, anim ? 'sad' : 'happy') : exit ? '🚪' : '') + '</div>';
+    }
+    const pad = {};
+    MZ.opts.forEach((o, i) => { pad[o.d] = '<button class="mz-dir" data-a="mzGo" data-v="' + i + '"><span>' + DIRS[o.d][2] + '</span><b dir="ltr">' + fmtN(o.v) + '</b></button>'; });
+    const cell = (k) => pad[k] || '<div></div>';
+    app.innerHTML = '<div class="screen mg-screen">' + mgTop('🧩 מבוך המספרים', '<div class="mg-hearts">' + '❤️'.repeat(MZ.hearts) + '🤍'.repeat(3 - MZ.hearts) + '</div>') +
+      '<div class="mz-map' + (anim ? ' ' + anim : '') + '" dir="ltr">' + grid + '</div>' +
+      '<div class="mg-q"><span class="mini">פותרים ובוחרים את הדלת עם התשובה הנכונה 🚪</span><b dir="ltr">' + MZ.q.q + ' = ?</b></div>' +
+      '<div class="mz-pad" dir="ltr"><div></div>' + cell('up') + '<div></div>' + cell('left') + '<div class="mz-mid"><b>' + (MZ.path.length - 1 - MZ.i) + '</b><small>צעדים</small></div>' + cell('right') + '<div></div>' + cell('down') + '<div></div></div></div>';
+    keyHandler = (e) => {
+      const k = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key];
+      const i = MZ.opts.findIndex((o) => o.d === k); if (i >= 0) { e.preventDefault(); mazeGo(i); }
+    };
+  }
+  function mazeGo(i) {
+    if (!MZ) return;
+    const o = MZ.opts[+i]; if (!o) return;
+    if (o.ok) {
+      MZ.i++; sfx.tap();
+      if (MZ.i >= MZ.path.length - 1) return mazeEnd(true);
+      mazeStep();
+    } else {
+      MZ.hearts--; sfx.bad();
+      const right = fmtN(MZ.q.a);
+      if (MZ.hearts <= 0) return mazeEnd(false);
+      mazeStep(); mazeRender('bump');
+      mgToast('🧱 קיר! התשובה הייתה <b dir="ltr">' + right + '</b>', true);
+    }
+  }
+  function mazeEnd(win) {
+    const secs = Math.round((Date.now() - MZ.start) / 1000), hearts = MZ.hearts; MZ = null;
+    const m = mgState().maze;
+    let rec = false;
+    if (win && (!m.best || secs < m.best)) { m.best = secs; rec = true; }
+    const gems = win ? mgReward('maze', 20 + hearts * 10) : (GM.save(), 0);
+    if (win) { sfx.win(); confetti(rec ? 120 : 60); }
+    mgEnd(win ? mascot(110, 'star') : mascot(110, 'sad'), win ? 'יצאת מהמבוך! 🚪' : 'נגמרו הלבבות 😅',
+      '<p class="mini">' + (win ? '⏱️ ' + mmss(secs) + ' · ' + '❤️'.repeat(hearts) + (rec ? '<br>🏅 שיא חדש!' : '') : 'עוד קצת תרגול ואתה יוצא! 💪') + '</p>', gems, 'maze');
+  }
+
+  /* 🌧️ falling numbers: exercises fall from the sky, type the answer before they land */
+  let FL = null;
+  function fallStart() {
+    FL = { lv: mgLevel(), items: [], score: 0, lives: 3, input: '', nextAt: 0, t0: Date.now(), timer: null, id: 0 };
+    const keys = ['7', '8', '9', '4', '5', '6', '1', '2', '3', FL.lv >= 6 ? '−' : '', '0', '⌫'];
+    app.innerHTML = '<div class="screen mg-screen">' + mgTop('🌧️ נפילת מספרים', '<div class="mg-score" id="flScore">⭐ 0</div><div class="mg-hearts" id="flLives">❤️❤️❤️</div>') +
+      '<div class="fl-sky" id="flSky"><div class="fl-ground"></div></div>' +
+      '<div class="fl-input" id="flIn" dir="ltr">?</div>' +
+      '<div class="fl-keys" dir="ltr">' + keys.map((k) => (k ? '<button data-a="flKey" data-v="' + k + '">' + k + '</button>' : '<span></span>')).join('') + '</div></div>';
+    keyHandler = (e) => { if (/^[0-9]$/.test(e.key)) flKey(e.key); else if (e.key === 'Backspace') flKey('⌫'); else if (e.key === '-' && FL && FL.lv >= 6) flKey('−'); };
+    FL.timer = setInterval(flTick, 50);
+  }
+  function flTick() {
+    if (!FL) return;
+    const sky = document.getElementById('flSky'); if (!sky) { clearInterval(FL.timer); FL = null; return; }
+    const now = Date.now(), el = (now - FL.t0) / 1000;
+    if (now >= FL.nextAt && FL.items.length < 5) {
+      const q = mgQ(FL.lv), it = { id: ++FL.id, q, y: -8, x: 6 + Math.random() * 62 };
+      FL.items.push(it);
+      const d = document.createElement('div'); d.className = 'fl-drop'; d.id = 'fl' + it.id; d.style.left = it.x + '%'; d.style.top = it.y + '%';
+      d.innerHTML = '<span dir="ltr">' + q.q + '</span>'; sky.appendChild(d);
+      FL.nextAt = now + Math.max(1500, 3400 - el * 30);
+    }
+    const sp = 0.3 + el * 0.004;
+    for (const it of FL.items.slice()) {
+      it.y += sp;
+      const d = document.getElementById('fl' + it.id); if (d) d.style.top = it.y + '%';
+      if (it.y >= 84) flMiss(it);
+    }
+  }
+  function flKey(k) {
+    if (!FL) return;
+    if (k === '⌫') FL.input = FL.input.slice(0, -1);
+    else if (k === '−') FL.input = FL.input.startsWith('−') ? FL.input.slice(1) : '−' + FL.input;
+    else if (FL.input.replace('−', '').length < 5) FL.input += k;
+    sfx.tap();
+    const v = FL.input === '' || FL.input === '−' ? null : (FL.input.startsWith('−') ? -1 : 1) * +FL.input.replace('−', '');
+    const hit = v === null ? null : FL.items.filter((it) => it.q.a === v).sort((a, b) => b.y - a.y)[0];
+    if (hit) {
+      FL.items = FL.items.filter((x) => x !== hit); FL.score++; FL.input = '';
+      const d = document.getElementById('fl' + hit.id);
+      if (d) { const r = d.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, 10, 60, ['⭐', '✨']); d.classList.add('pop'); setTimeout(() => d.remove(), 300); }
+      sfx.win && partySound(Math.min(FL.score, 6), 0);
+      const sc = document.getElementById('flScore'); if (sc) sc.textContent = '⭐ ' + FL.score;
+    }
+    const inp = document.getElementById('flIn'); if (inp) inp.textContent = FL.input || '?';
+  }
+  function flMiss(it) {
+    FL.items = FL.items.filter((x) => x !== it); FL.lives--;
+    const d = document.getElementById('fl' + it.id); if (d) { d.classList.add('splash'); setTimeout(() => d.remove(), 400); }
+    sfx.bad();
+    mgToast('💧 ' + '<span dir="ltr">' + it.q.q + ' = ' + fmtN(it.q.a) + '</span>', true);
+    const l = document.getElementById('flLives'); if (l) l.textContent = '❤️'.repeat(Math.max(0, FL.lives)) + '🤍'.repeat(3 - Math.max(0, FL.lives));
+    if (FL.lives <= 0) fallEnd();
+  }
+  function fallEnd() {
+    clearInterval(FL.timer); const sc = FL.score; FL = null;
+    const m = mgState().fall, rec = sc > m.best;
+    if (rec) m.best = sc;
+    const gems = mgReward('fall', Math.min(60, sc * 3));
+    if (sc) { sfx.win(); confetti(rec ? 110 : 40); }
+    mgEnd(mascot(110, rec ? 'wow' : 'happy'), '⭐ ' + sc + ' תרגילים', '<p class="mini">' + (rec ? '🏅 שיא חדש!' : 'השיא שלך: ' + m.best) + '</p>', gems, 'fall');
+  }
+
+  /* 🍕 fraction station: color slices, or name the colored part */
+  let FR = null;
+  const FR_ROUNDS = 8;
+  const gcdN = (a, b) => (b ? gcdN(b, a % b) : a);
+  function fracStart() { FR = { round: 0, score: 0, lv: mgLevel() }; fracNext(); }
+  function fracNext() {
+    if (FR.round >= FR_ROUNDS) return fracEnd();
+    FR.round++;
+    const lv = FR.lv;
+    const d = rng.pick(lv <= 1 ? [2, 3, 4, 6, 8] : [3, 4, 5, 6, 8, 10, 12]);
+    const n = rint(1, d - 1);
+    const mult = lv >= 4 && d <= 6 && Math.random() < 0.5 ? rng.pick([2, 3].filter((m) => d * m <= 12)) : 1;
+    const kind = lv >= 2 && Math.random() < 0.4 ? 'name' : 'color';
+    const food = rng.pick(['pizza', 'cake']);
+    FR.cur = { kind, n, d, slices: d * mult, need: n * mult, on: new Set(), food, done: false };
+    if (kind === 'name') {
+      for (let i = 0; i < n * mult; i++) FR.cur.on.add(i);
+      const g = gcdN(n, d), right = (n / g) + '/' + (d / g);
+      const cand = [(d - n) + '/' + d, n + '/' + (d + 1), (n + 1) + '/' + d, Math.max(1, n - 1) + '/' + d, d + '/' + n].filter((x) => { const [a, b] = x.split('/').map(Number); return b > 0 && a / b !== n / d; });
+      FR.cur.opts = rng.shuffle([right].concat(rng.shuffle([...new Set(cand)]).slice(0, 2)));
+      FR.cur.right = right;
+    }
+    fracRender();
+  }
+  function fracPie(c) {
+    const N = c.slices, R = 92, cx = 100, cy = 100, pz = c.food === 'pizza';
+    let s = '<circle cx="100" cy="100" r="98" fill="' + (pz ? '#d97706' : '#f9a8d4') + '"/>';
+    for (let i = 0; i < N; i++) {
+      const a0 = (i / N) * 2 * Math.PI - Math.PI / 2, a1 = ((i + 1) / N) * 2 * Math.PI - Math.PI / 2;
+      const x0 = cx + R * Math.cos(a0), y0 = cy + R * Math.sin(a0), x1 = cx + R * Math.cos(a1), y1 = cy + R * Math.sin(a1);
+      const on = c.on.has(i), am = (a0 + a1) / 2;
+      const fill = pz ? (on ? '#f97316' : '#fde68a') : (on ? '#ec4899' : '#fef3c7');
+      s += '<path class="fr-slice' + (on ? ' on' : '') + '" ' + (c.kind === 'color' && !c.done ? 'data-a="frSlice" data-v="' + i + '" ' : '') + 'd="M' + cx + ' ' + cy + ' L' + x0.toFixed(1) + ' ' + y0.toFixed(1) + ' A' + R + ' ' + R + ' 0 0 1 ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' Z" fill="' + fill + '" stroke="' + (pz ? '#b45309' : '#db2777') + '" stroke-width="2.5"/>';
+      if (on) s += pz ? '<circle cx="' + (cx + R * 0.6 * Math.cos(am)).toFixed(1) + '" cy="' + (cy + R * 0.6 * Math.sin(am)).toFixed(1) + '" r="' + Math.max(4, 14 - N) + '" fill="#dc2626" pointer-events="none"/>'
+        : '<text x="' + (cx + R * 0.62 * Math.cos(am)).toFixed(1) + '" y="' + (cy + R * 0.62 * Math.sin(am) + 6).toFixed(1) + '" text-anchor="middle" font-size="' + Math.max(10, 22 - N) + '" pointer-events="none">🍓</text>';
+    }
+    return '<svg class="fr-pie" viewBox="0 0 200 200" width="230" height="230">' + s + '</svg>';
+  }
+  function fracRender(msg) {
+    const c = FR.cur, food = c.food === 'pizza' ? 'הפיצה' : 'העוגה';
+    const ask = c.kind === 'color'
+      ? 'צבעו <b class="fr-frac" dir="ltr">' + c.n + '/' + c.d + '</b> מ' + food + ' <small>(לוחצים על פרוסות)</small>'
+      : 'איזה חלק מ' + food + ' צבוע?';
+    const foot = c.done ? '<button class="btn" data-a="frNext">' + (FR.round >= FR_ROUNDS ? 'לתוצאה 🏁' : 'הבא ←') + '</button>'
+      : c.kind === 'color' ? '<div class="mini">צבעת ' + c.on.size + ' מתוך ' + c.slices + ' פרוסות</div><button class="btn ok" data-a="frCheck" ' + (c.on.size ? '' : 'disabled') + '>בדיקה</button>'
+        : '<div class="fr-opts">' + c.opts.map((o, i) => '<button class="btn ghost" data-a="frPick" data-v="' + i + '" dir="ltr">' + o + '</button>').join('') + '</div>';
+    app.innerHTML = '<div class="screen mg-screen">' + mgTop('🍕 תחנת שברים', '<div class="mg-score">' + FR.round + '/' + FR_ROUNDS + ' · ⭐ ' + FR.score + '</div>') +
+      '<div class="fr-ask">' + ask + '</div><div class="fr-wrap">' + fracPie(c) + '</div>' + (msg || '') + '<div class="fr-foot">' + foot + '</div></div>';
+    keyHandler = (e) => { if (e.key === 'Enter') { if (c.done) act.frNext(); else if (c.kind === 'color' && c.on.size) act.frCheck(); } };
+  }
+  function fracResult(ok, why) {
+    const c = FR.cur; c.done = true;
+    if (ok) { FR.score++; sfx.win(); confetti(25); } else sfx.bad();
+    fracRender('<div class="fr-msg ' + (ok ? 'ok' : 'bad') + '">' + (ok ? '✅ נכון! ' : '❌ ') + why + '</div>');
+  }
+  function fracEnd() {
+    const sc = FR.score; FR = null;
+    const m = mgState().frac, rec = sc > m.best; if (rec) m.best = sc;
+    const gems = mgReward('frac', sc * 5);
+    if (sc >= 6) { sfx.win(); confetti(80); }
+    mgEnd(mascot(110, sc >= 6 ? 'star' : 'happy'), '🍕 ' + sc + ' מתוך ' + FR_ROUNDS, '<p class="mini">' + (rec ? '🏅 שיא חדש!' : 'השיא שלך: ' + m.best + '/' + FR_ROUNDS) + '</p>', gems, 'frac');
+  }
+  function mgStop() {
+    if (FL) { clearInterval(FL.timer); FL = null; }
+    MZ = null; FR = null;
+  }
+
   /* ===================== 💃 victory dances ===================== */
   function danceHtml(id, size) {
     const d = (id || 'dance_wiggle').replace('dance_', '');
@@ -2435,8 +2711,16 @@
       const m = document.getElementById('scMsg'); if (m) m.textContent = r.msg;
       sfx.bad(); i.select();
     },
-    tab(v) { tab = v; closeSheet(); render(); const sc = document.getElementById('scroller'); if (sc && v !== 'home') sc.scrollTop = 0; },
-    home() { tab = 'home'; session = null; render(); },
+    mg(v) { mgStop(); closeSheet(); if (v === 'maze') mazeStart(); else if (v === 'fall') fallStart(); else fracStart(); },
+    mzGo(v) { mazeGo(v); },
+    flKey(v) { flKey(v); },
+    frSlice(v) { if (!FR || FR.cur.done) return; const s = FR.cur.on; s.has(+v) ? s.delete(+v) : s.add(+v); sfx.tap(); fracRender(); },
+    frCheck() { if (!FR || FR.cur.done) return; const c = FR.cur; const ok = c.on.size === c.need; fracResult(ok, ok ? '' : 'צריך ' + c.need + ' פרוסות מתוך ' + c.slices); },
+    frPick(v) { if (!FR || FR.cur.done) return; const c = FR.cur; const ok = c.opts[+v] === c.right; fracResult(ok, ok ? '' : 'התשובה: <b dir="ltr">' + c.right + '</b>'); },
+    frNext() { if (FR) fracNext(); },
+    mgQuit() { mgStop(); tab = 'challenges'; render(); },
+    tab(v) { mgStop(); tab = v; closeSheet(); render(); const sc = document.getElementById('scroller'); if (sc && v !== 'home') sc.scrollTop = 0; },
+    home() { mgStop(); tab = 'home'; session = null; render(); },
     ob2() { const n = (document.getElementById('nameIn') || {}).value || ''; S().name = n.trim().slice(0, 20); GM.save(); renderOnboarding(2); },
     obGoal(v) { S().dailyGoal = +v; GM.save(); renderOnboarding(3); },
     obGrade(v) { GM.setStartWorld(v); sfx.tap(); renderOnboarding(4); },
