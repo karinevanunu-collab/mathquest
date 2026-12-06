@@ -297,6 +297,7 @@
   const spikes = (cx, cy, R, r, n, fill) => { let p = ''; for (let i = 0; i < n * 2; i++) { const a = (i * Math.PI) / n, rr = i % 2 ? r : R; p += (i ? 'L' : 'M') + (cx + rr * Math.cos(a)).toFixed(1) + ' ' + (cy + rr * Math.sin(a)).toFixed(1); } return '<path d="' + p + 'Z" fill="' + fill + '"/>'; };
   const flakes = (list, c) => list.map(([x, d, t]) => '<text x="' + x + '" y="0" font-size="9" fill="' + (c || '#fff') + '" stroke="#93c5fd" stroke-width=".4">❄<animate attributeName="y" values="-6;100" dur="' + t + 's" begin="-' + d + 's" repeatCount="indefinite"/></text>').join('');
   const sprinkles = (cols) => [[26, 30, 20], [38, 24, -30], [62, 24, 40], [74, 32, -10], [24, 62, 60], [76, 60, -50], [32, 78, 15], [68, 80, 80], [50, 30, 0], [44, 84, -60], [58, 86, 30]].map(([x, y, a], i) => '<rect x="' + (x - 3) + '" y="' + (y - 1) + '" width="6" height="2.4" rx="1.2" fill="' + cols[i % cols.length] + '" transform="rotate(' + a + ' ' + x + ' ' + y + ')"/>').join('');
+  const PURIM_DOTS = [[4, 0, 2.6, '#facc15'], [90, 0.8, 3.1, '#22d3ee'], [14, 1.7, 2.9, '#f472b6'], [84, 2.2, 2.4, '#a3e635']].map(([x, d, t, c]) => '<rect x="' + x + '" y="0" width="5" height="3" rx="1" fill="' + c + '"><animate attributeName="y" values="-6;100" dur="' + t + 's" begin="-' + d + 's" repeatCount="indefinite"/></rect>').join('');
   Object.assign(SKINS, {
     // 🐱 animals
     skin_cat: { body: '#f59e0b', dark: '#b45309',
@@ -385,7 +386,27 @@
         '<path d="M20 74 Q50 84 80 74 L80 81 Q50 91 20 81 Z" fill="#0ea5e9"/><path d="M30 77 L30 86 M44 80 L44 88 M56 80 L56 88 M70 77 L70 86" stroke="#fff" stroke-width="2.5"/>' },
     skin_skater: { body: ['#a5f3fc', '#22d3ee', '#0891b2'], dark: '#0e7490', pi: '#fff',
       back: '<path d="M26 100 L46 100 M54 100 L74 100" stroke="#e2e8f0" stroke-width="3" stroke-linecap="round"/>' + twinkle(2, 96, 9, '#e0f2fe', '✦', 1.4) + twinkle(88, 94, 8, '#e0f2fe', '✦', 1.9) + flakes([[6, 0.6, 2.8], [86, 1.6, 3.1]]),
-      front: '<path d="M17 44 Q15 10 50 10 Q85 10 83 44" stroke="#f472b6" stroke-width="4.5" fill="none" stroke-linecap="round"/><circle cx="16" cy="46" r="8" fill="#f9a8d4"/><circle cx="84" cy="46" r="8" fill="#f9a8d4"/><circle cx="14" cy="44" r="3" fill="#fff" opacity=".6"/><circle cx="82" cy="44" r="3" fill="#fff" opacity=".6"/>' }
+      front: '<path d="M17 44 Q15 10 50 10 Q85 10 83 44" stroke="#f472b6" stroke-width="4.5" fill="none" stroke-linecap="round"/><circle cx="16" cy="46" r="8" fill="#f9a8d4"/><circle cx="84" cy="46" r="8" fill="#f9a8d4"/><circle cx="14" cy="44" r="3" fill="#fff" opacity=".6"/><circle cx="82" cy="44" r="3" fill="#fff" opacity=".6"/>' },
+    // 🎭 Purim (only from the Purim chest)
+    skin_clown: { body: ['#fef9c3', '#fde68a', '#fcd34d'], dark: '#b45309', pi: '#dc2626',
+      back: '<circle cx="12" cy="36" r="11" fill="#f97316"/><circle cx="8" cy="50" r="9" fill="#f97316"/><circle cx="88" cy="36" r="11" fill="#f97316"/><circle cx="92" cy="50" r="9" fill="#f97316"/>' + PURIM_DOTS,
+      front: '<path d="M34 18 L50 -16 L66 18 Z" fill="#22d3ee"/><path d="M42 1 L58 1 L62 10 L38 10 Z" fill="#f472b6"/><circle cx="50" cy="-17" r="5" fill="#facc15"/>' +
+        '<circle cx="50" cy="58" r="6.5" fill="#ef4444"/><circle cx="48" cy="56" r="2" fill="#fff" opacity=".7"/><circle cx="50" cy="84" r="3" fill="#ef4444"/><circle cx="50" cy="95" r="3" fill="#3b82f6"/>' },
+    skin_king: { body: ['#a78bfa', '#7c3aed', '#5b21b6'], dark: '#4c1d95', pi: '#facc15',
+      back: '<path d="M8 50 Q4 90 20 104 L80 104 Q96 90 92 50 Z" fill="#dc2626"/><path d="M10 52 Q50 64 90 52" stroke="#fff" stroke-width="6" stroke-dasharray="2 5" fill="none"/>' + PURIM_DOTS,
+      front: '<path d="M26 20 L26 -4 L38 8 L50 -10 L62 8 L74 -4 L74 20 Z" fill="#facc15" stroke="#b45309" stroke-width="2"/><circle cx="50" cy="6" r="4" fill="#ef4444"/><circle cx="34" cy="13" r="2.6" fill="#22d3ee"/><circle cx="66" cy="13" r="2.6" fill="#22d3ee"/>' +
+        '<path d="M34 76 Q50 98 66 76 Q58 84 50 84 Q42 84 34 76 Z" fill="#78350f"/>' },
+    skin_queen: { body: ['#fbcfe8', '#f472b6', '#db2777'], dark: '#9d174d', pi: '#fff',
+      back: '<path d="M12 40 Q4 80 14 100 L28 100 Q20 70 24 40 Z" fill="#78350f"/><path d="M88 40 Q96 80 86 100 L72 100 Q80 70 76 40 Z" fill="#78350f"/>' + PURIM_DOTS,
+      front: '<path d="M30 20 Q30 6 36 12 L42 2 L50 12 L58 2 L64 12 Q70 6 70 20 Z" fill="#e5e7eb" stroke="#94a3b8" stroke-width="1.5"/><circle cx="50" cy="10" r="3.5" fill="#a855f7"/><circle cx="40" cy="15" r="2" fill="#38bdf8"/><circle cx="60" cy="15" r="2" fill="#38bdf8"/>' +
+        '<circle cx="16" cy="62" r="3.2" fill="#facc15"/><circle cx="84" cy="62" r="3.2" fill="#facc15"/><circle cx="30" cy="64" r="5" fill="#fb7185" opacity=".55"/><circle cx="70" cy="64" r="5" fill="#fb7185" opacity=".55"/>' },
+    skin_mask: { body: ['#67e8f9', '#3b82f6', '#4338ca'], dark: '#312e81', pi: '#fff',
+      back: '<path d="M70 30 Q82 -6 98 -2 Q86 12 78 32 Z" fill="#f472b6"/><path d="M74 32 Q92 4 104 12 Q90 20 80 34 Z" fill="#a855f7"/>' + PURIM_DOTS,
+      front: '<path d="M20 46 Q20 32 38 34 Q50 40 62 34 Q80 32 80 46 Q80 60 62 56 Q50 50 38 56 Q20 60 20 46 Z" fill="#facc15" stroke="#b45309" stroke-width="2"/><circle cx="22" cy="40" r="2" fill="#fff"/><circle cx="78" cy="40" r="2" fill="#fff"/><path d="M50 40 L50 50" stroke="#b45309" stroke-width="1.5"/>' },
+    skin_hamantash: { body: ['#fde68a', '#f59e0b', '#d97706'], dark: '#92400e', pi: '#fff',
+      inside: '<path d="M50 60 L76 104 L24 104 Z" fill="#4a1d3a"/><circle cx="46" cy="80" r="1.5" fill="#1f0a18"/><circle cx="54" cy="86" r="1.5" fill="#1f0a18"/><circle cx="50" cy="94" r="1.5" fill="#1f0a18"/><circle cx="42" cy="92" r="1.5" fill="#1f0a18"/><circle cx="58" cy="96" r="1.5" fill="#1f0a18"/>' +
+        '<path d="M50 60 L24 104 M50 60 L76 104" stroke="#b45309" stroke-width="5" stroke-linecap="round"/>',
+      back: '<path d="M50 -8 L58 6 L42 6 Z" fill="#d97706"/>' + PURIM_DOTS }
   });
   let svgUid = 0;
   function mascot(size, mood, hat, skin) {
@@ -719,7 +740,7 @@
     let h = '<div class="hero">' + mascot(74, 'happy') + '<div class="bubble">' + greet +
       '<div class="goal"><div class="row mini"><span class="grow">יעד יומי</span><span>' + Math.min(tx, goal) + ' / ' + goal + ' XP' + (tx >= goal ? ' ✅' : '') + '</span></div>' +
       '<div class="bar"><i style="width:' + Math.min(100, (tx / goal) * 100) + '%"></i></div></div></div></div>';
-    h += installCardHtml() + petCardHtml();
+    h += installCardHtml() + qodCardHtml() + petCardHtml();
     if (!s.placementDone) h += '<div class="card row"><span class="big-emoji">📝</span><div class="grow"><b>מבחן מיקום</b><div class="mini">דלג ישר לרמה שלך</div></div><button class="btn small" data-a="startPlacement">התחל</button></div>';
     const curId = GM.currentSkill();
     MQ.WORLDS.forEach((w) => {
@@ -778,7 +799,7 @@
   /* ===================== challenges ===================== */
   function challengesHtml() {
     const s = S(); GM.ensureQuests();
-    let h = '<h2 class="title">⚡ אתגרים</h2>' + examCardHtml() + mgCardHtml() + wheelCardHtml() + puzzleCardHtml();
+    let h = '<h2 class="title">⚡ אתגרים</h2>' + examCardHtml() + mgCardHtml() + tmCardHtml() + qmCardHtml() + wheelCardHtml() + puzzleCardHtml();
     h += '<div class="card row"><span class="big-emoji">⚡</span><div class="grow"><h3 style="margin:0">ריצת בזק</h3><div class="mini">60 שניות · כמה שיותר תשובות נכונות<br>שיא: <b>' + s.stats.lightningBest + '</b></div></div><button class="btn small gold" data-a="lightning">יאללה!</button></div>';
     const mc = s.mistakes.length;
     h += '<div class="card row"><span class="big-emoji">💪</span><div class="grow"><h3 style="margin:0">חיזוק</h3><div class="mini">' + (mc ? 'תרגול על נושאים שטעית בהם (' + mc + ')' : 'אין טעויות לחזק — מעולה! 🎉') + '</div></div><button class="btn small" data-a="review" ' + (mc ? '' : 'disabled') + '>תרגול</button></div>';
@@ -814,10 +835,17 @@
       const ch = GM.CHESTS.find((c) => c.event === ev.id);
       const list = GM.SKIN_INFO.filter((x) => x.event === ev.id), have = list.filter((x) => s.owned.includes(x.id)).length;
       if (ch) h += '<div class="card event-card"><div class="ev-head">' + ev.e + ' ' + ev.n + ' — לזמן מוגבל! <span class="ev-time">⏳ עוד ' + ev.daysLeft + ' ימים</span></div>' +
-        '<div class="row"><span class="chest-pic">' + chestSvg(ch.id, 84) + '</span><div class="grow"><b style="font-size:18px">' + ch.n + '</b><div class="mini">הדרך <b>היחידה</b> להשיג את סקיני החורף! בכל תיבה יוצא סקין חורף אחד (או יהלומים).<br>נמכרת רק בחורף — אחרי זה היא נעלמת!</div></div></div>' +
-        '<p class="mini" style="margin:8px 0 4px">❄️ אספת ' + have + ' מתוך ' + list.length + ' סקיני חורף</p><div class="skin-grid">' +
-        list.map((x) => skinCard(x.id, x.n, 'רק מתיבת חורף', x.r, s.owned.includes(x.id), false)).join('') + '</div>' +
-        '<button class="btn" style="margin-top:10px" data-a="openChest" data-v="' + ch.id + '" ' + (s.gems < ch.price ? 'disabled' : '') + '>❄️ לפתוח תיבת חורף (' + ch.price + '💎)</button></div>';
+        '<div class="row"><span class="chest-pic">' + chestSvg(ch.id, 84) + '</span><div class="grow"><b style="font-size:18px">' + ch.n + '</b><div class="mini">הדרך <b>היחידה</b> להשיג את ' + ev.what + '! בכל תיבה יוצא סקין אחד (או יהלומים).<br>נמכרת רק ' + ev.when + ' — אחרי זה היא נעלמת!</div></div></div>' +
+        '<p class="mini" style="margin:8px 0 4px">' + ev.e + ' אספת ' + have + ' מתוך ' + list.length + ' ' + ev.what + '</p><div class="skin-grid">' +
+        list.map((x) => skinCard(x.id, x.n, 'רק מ' + ch.n, x.r, s.owned.includes(x.id), false)).join('') + '</div>' +
+        '<button class="btn" style="margin-top:10px" data-a="openChest" data-v="' + ch.id + '" ' + (s.gems < ch.price ? 'disabled' : '') + '>' + ev.e + ' לפתוח ' + ch.n + ' (' + ch.price + '💎)</button></div>';
+    }
+    const soon = GM.nextEvent();
+    if (soon && soon.daysTo <= 120) {
+      const list = GM.SKIN_INFO.filter((x) => x.event === soon.id);
+      h += '<div class="card event-card soon"><div class="ev-head">' + soon.e + ' בקרוב: ' + soon.n + '! <span class="ev-time">⏳ עוד ' + soon.daysTo + ' ימים</span></div>' +
+        '<div class="mini">תיבת פורים עם ' + list.length + ' סקינים מיוחדים תגיע לחנות 3 שבועות לפני פורים 🎉 תתחיל לחסוך יהלומים!</div>' +
+        '<div class="soon-row">' + list.map((x) => '<span class="soon-skin" title="' + x.n + '">' + mascot(52, 'happy', 'hat_none', x.id) + '</span>').join('') + '</div></div>';
     }
     const sections = [['consumable', 'שדרוגים'], ['chest', '🎁 תיבות הפתעה'], ['skin', '🎨 האוסף שלי — סקינים לפאי'], ['streak', '🔥 סקינים של רצף'], ['hat', 'אביזרים לפאי'], ['theme', 'ערכות צבע'], ['dance', '💃 ריקודי ניצחון (פאי רוקד אחרי שיעור מושלם)']];
     sections.forEach(([kind, title]) => {
@@ -848,7 +876,8 @@
     chest_wood: { body: '#a16207', dark: '#713f12', band: '#78350f', lock: '#fbbf24', glow: 'rgba(251,191,36,.5)' },
     chest_silver: { body: '#94a3b8', dark: '#475569', band: '#e2e8f0', lock: '#38bdf8', glow: 'rgba(56,189,248,.6)' },
     chest_legend: { body: '#7c3aed', dark: '#4c1d95', band: '#facc15', lock: '#f43f5e', glow: 'rgba(250,204,21,.8)' },
-    chest_winter: { body: '#38bdf8', dark: '#0369a1', band: '#f8fafc', lock: '#e0f2fe', glow: 'rgba(186,230,253,.8)' }
+    chest_winter: { body: '#38bdf8', dark: '#0369a1', band: '#f8fafc', lock: '#e0f2fe', glow: 'rgba(186,230,253,.8)' },
+    chest_purim: { body: '#ec4899', dark: '#9d174d', band: '#facc15', lock: '#a855f7', glow: 'rgba(244,114,182,.8)' }
   };
   function chestSvg(id, size, open) {
     const c = CHEST_LOOK[id];
@@ -862,7 +891,8 @@
       '<rect x="44" y="44" width="12" height="44" fill="' + c.band + '"/>' + lid +
       (open ? '' : '<rect x="42" y="40" width="16" height="16" rx="4" fill="' + c.lock + '" stroke="' + c.dark + '" stroke-width="2"/><circle cx="50" cy="47" r="2.5" fill="' + c.dark + '"/>') +
       (id === 'chest_legend' ? '<text x="16" y="38" font-size="12">✨</text><text x="74" y="30" font-size="10">✨</text>' : '') +
-      (id === 'chest_winter' ? (open ? '' : '<path d="M14 44 Q24 36 34 42 Q44 34 54 40 Q66 34 76 40 Q84 36 86 44 Z" fill="#fff"/>') + '<path d="M12 88 L18 96 M88 88 L82 96" stroke="#e0f2fe" stroke-width="3"/><text x="18" y="76" font-size="12" fill="#fff">❄</text><text x="66" y="80" font-size="10" fill="#fff">❄</text>' : '') + '</svg>';
+      (id === 'chest_winter' ? (open ? '' : '<path d="M14 44 Q24 36 34 42 Q44 34 54 40 Q66 34 76 40 Q84 36 86 44 Z" fill="#fff"/>') + '<path d="M12 88 L18 96 M88 88 L82 96" stroke="#e0f2fe" stroke-width="3"/><text x="18" y="76" font-size="12" fill="#fff">❄</text><text x="66" y="80" font-size="10" fill="#fff">❄</text>' : '') +
+      (id === 'chest_purim' ? '<circle cx="22" cy="70" r="3" fill="#facc15"/><circle cx="78" cy="78" r="3" fill="#22d3ee"/><circle cx="30" cy="82" r="2.5" fill="#a3e635"/><circle cx="70" cy="66" r="2.5" fill="#fff"/>' + (open ? '' : '<text x="8" y="36" font-size="14">🎭</text><text x="76" y="34" font-size="11">🎉</text>') : '') + '</svg>';
   }
   function oddsText(ch) {
     const total = Object.values(ch.odds).reduce((a, b) => a + b, 0);
@@ -974,7 +1004,7 @@
     chestFx('shake');
     setTimeout(() => {
       const r = res.kind === 'gems' ? 'gems' : res.rarity;
-      const color = res.kind === 'gems' ? '#06b6d4' : res.rarity === 'event' ? '#38bdf8' : GM.RARITY[res.rarity].c;
+      const color = res.kind === 'gems' ? '#06b6d4' : res.rarity === 'event' ? (ch.event === 'purim' ? '#ec4899' : '#38bdf8') : GM.RARITY[res.rarity].c;
       el.classList.add('revealed'); el.style.setProperty('--rc', color);
       chestFx(r);
       let inner = '<div class="co-chest opened">' + chestSvg(id, 120, true) + '</div>';
@@ -992,7 +1022,7 @@
         '<button class="btn ghost" data-a="chestClose">סגירה</button></div>';
       el.querySelector('.co-box').innerHTML = inner;
       const big = { common: 25, rare: 60, epic: 110, legendary: 170, gems: 60, event: 130 }[r];
-      if (r === 'event') themeRush(26, 'down', ['❄️', '❄️', '✨']);
+      if (r === 'event') themeRush(26, 'down', ch.event === 'purim' ? ['🎭', '🎉', '🍬', '✨'] : ['❄️', '❄️', '✨']);
       confetti(big);
       burst(innerWidth / 2, innerHeight * 0.42, 24, 160, res.kind === 'gems' ? ['💎', '✨'] : ['⭐', '✨']);
       if (r === 'epic' || r === 'legendary') fireworks(r === 'legendary' ? 6 : 3);
@@ -1319,20 +1349,51 @@
       return '<div class="card row pet-card" data-a="pet"><span class="pet-big egg-wobble">🥚</span><div class="grow"><b>ביצה מסתורית!</b><div class="mini">שומרים על רצף ' + GM.PET_HATCH + ' ימים והיא בוקעת 🔥 (' + have + '/' + GM.PET_HATCH + ')</div>' +
         '<div class="bar" style="margin-top:6px"><i style="width:' + (have / GM.PET_HATCH) * 100 + '%"></i></div></div></div>';
     }
-    const n = P.next, cur = P.info;
+    const n = P.next, cur = P.info, h = GM.petHappy(), md = petMood(h);
     const pct = n ? Math.min(100, ((P.p.food - cur.need) / (n.need - cur.need)) * 100) : 100;
-    return '<div class="card row pet-card" data-a="pet"><span class="pet-big pet-bounce">' + cur.e + '</span><div class="grow"><b>' + esc(S().petName || cur.n) + '</b> <span class="mini">· ' + cur.n + '</span>' +
-      '<div class="mini">' + (n ? 'עוד ' + (n.need - P.p.food) + ' תשובות נכונות עד ' + n.e + ' ' + n.n : 'הגיע לשלב הכי גבוה! 👑') + '</div>' +
-      '<div class="bar green" style="margin-top:6px"><i style="width:' + pct + '%"></i></div></div></div>';
+    return '<div class="card row pet-card" data-a="pet">' + petFace(P, 'pet-big pet-bounce') + '<div class="grow"><b>' + esc(S().petName || cur.n) + '</b> <span class="mini">· ' + cur.n + ' · ' + md.e + ' ' + md.n + '</span>' +
+      '<div class="mini">' + (n ? 'עוד ' + Math.max(1, n.need - P.p.food) + ' ארוחות עד ' + n.e + ' ' + n.n : 'הגיע לשלב הכי גבוה! 👑') + '</div>' +
+      '<div class="bar green" style="margin-top:6px"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="pet-happy-bar" title="שמחה"><i style="width:' + h + '%;background:' + md.c + '"></i></div></div></div>';
   }
-  function petSheet() {
+  function petMood(h) {
+    return h >= 70 ? { e: '😄', n: 'מאושר', c: '#22c55e' } : h >= 35 ? { e: '🙂', n: 'בסדר', c: '#f59e0b' } : { e: '😢', n: 'רעב', c: '#ef4444' };
+  }
+  // the pet's emoji with the accessory it's wearing
+  function petFace(P, cls) {
+    const w = P.p.hatched && P.p.wear && GM.PET_ACC.find((a) => a.id === P.p.wear);
+    return '<span class="pet-wrap ' + cls + '">' + P.info.e + (w ? '<span class="pet-acc pa-' + w.id + '">' + w.e + '</span>' : '') + '</span>';
+  }
+  let petTab = 'food';
+  function petSheet(msg) {
     const P = GM.pet();
-    let body = '<div style="text-align:center"><div class="pet-huge ' + (P.p.hatched ? 'pet-bounce' : 'egg-wobble') + '">' + P.info.e + '</div>';
+    let body = '<div style="text-align:center">' + petFace(P, 'pet-huge ' + (P.p.hatched ? 'pet-bounce' : 'egg-wobble')) + '';
     if (!P.p.hatched) body += '<h3>ביצה מסתורית 🥚</h3><p>משהו זז בפנים... כשתגיע לרצף של ' + GM.PET_HATCH + ' ימים (עוד ' + P.daysLeft + '), היא תבקע!</p>';
     else {
-      body += '<h3>' + esc(S().petName || P.info.n) + '</h3><p class="mini">כל תשובה נכונה = ארוחה 🍎. האכלת אותו ' + P.p.food + ' פעמים.</p>' +
-        '<div class="pet-path">' + GM.PET_STAGES.slice(1).map((x, i) => '<span class="' + (i + 1 <= P.stage ? 'got' : '') + '" title="' + x.n + '">' + (i + 1 <= P.stage ? x.e : '❔') + '</span>').join('<i>→</i>') + '</div>' +
-        '<div class="row" style="margin-top:10px"><input class="input grow" id="petName" maxlength="14" placeholder="תן לו שם" value="' + esc(S().petName || '') + '"><button class="btn small" data-a="petName">שמירה</button></div>';
+      const h = GM.petHappy(), md = petMood(h), gems = S().gems, owned = P.p.acc || [];
+      body += '<h3 style="margin:4px 0">' + esc(S().petName || P.info.n) + '</h3>' +
+        '<div class="pet-mood">' + md.e + ' ' + md.n + ' <div class="pet-happy-bar big"><i style="width:' + h + '%;background:' + md.c + '"></i></div> ' + h + '%</div>' +
+        '<p class="mini" style="margin:4px 0">' + (h >= 70 ? '✨ כשהוא מאושר, כל תשובה נכונה מגדלת אותו פי 2!' : 'תן לו פינוק כדי שיהיה מאושר — ואז הוא גדל פי 2 מהר יותר!') + '</p>' +
+        (msg ? '<div class="pet-msg">' + msg + '</div>' : '') +
+        '<div class="pet-tabs">' + [['food', '🍎 אוכל'], ['acc', '🎀 אביזרים'], ['kind', '🐾 החיה'], ['info', '📈 גדילה']].map(([k, t]) => '<button class="' + (petTab === k ? 'on' : '') + '" data-a="petTab" data-v="' + k + '">' + t + '</button>').join('') + '</div>' +
+        '<div class="mini" style="margin-bottom:6px">💎 ' + gems.toLocaleString() + '</div>';
+      if (petTab === 'food') {
+        body += '<div class="pet-grid">' + GM.PET_FOOD.map((f) => '<button class="pet-item" data-a="petTreat" data-v="' + f.id + '" ' + (gems < f.price ? 'disabled' : '') + '><span class="e">' + f.e + '</span><b>' + f.n + '</b><small>+' + f.happy + ' שמחה' + (f.grow ? ' · +' + f.grow + ' גדילה' : '') + '</small><small class="pr">💎 ' + f.price + '</small></button>').join('') + '</div>' +
+          '<button class="btn ghost small" style="margin-top:8px" data-a="petPat">🤚 ללטף (חינם, 3 פעמים ביום)</button>';
+      } else if (petTab === 'acc') {
+        body += '<div class="pet-grid four">' + GM.PET_ACC.map((a) => {
+          const has = owned.includes(a.id), on = P.p.wear === a.id;
+          return '<button class="pet-item' + (on ? ' on' : '') + '" data-a="petAcc" data-v="' + a.id + '" ' + (!has && gems < a.price ? 'disabled' : '') + '><span class="e">' + a.e + '</span><b>' + a.n + '</b><small class="pr">' + (on ? '✅ עליו' : has ? 'ללבוש' : '💎 ' + a.price) + '</small></button>';
+        }).join('') + '</div><div class="mini" style="margin-top:6px">לוחצים על אביזר שקנית כדי ללבוש או להוריד</div>';
+      } else if (petTab === 'kind') {
+        const cur = GM.petKind().id;
+        body += '<div class="pet-grid">' + GM.PET_KINDS.map((k) => '<button class="pet-item' + (k.id === cur ? ' on' : '') + '" data-a="petKind" data-v="' + k.id + '"><span class="e">' + k.e[Math.max(2, P.stage)] + '</span><b>' + k.n + '</b><small>' + k.e.slice(2).join('') + '</small></button>').join('') + '</div>' +
+          '<div class="mini" style="margin-top:6px">אפשר להחליף חיה מתי שרוצים — הגדילה נשמרת</div>';
+      } else {
+        body += '<p class="mini">כל תשובה נכונה = ארוחה. האכלת אותו ' + P.p.food + ' פעמים.</p>' +
+          '<div class="pet-path">' + GM.PET_STAGES.slice(1).map((x, i) => '<span class="' + (i + 1 <= P.stage ? 'got' : '') + '" title="' + GM.petStageName(i + 1) + '">' + (i + 1 <= P.stage ? GM.petEmoji(i + 1) : '❔') + '</span>').join('<i>→</i>') + '</div>' +
+          '<div class="row" style="margin-top:10px"><input class="input grow" id="petName" maxlength="14" placeholder="תן לו שם" value="' + esc(S().petName || '') + '"><button class="btn small" data-a="petName">שמירה</button></div>';
+      }
     }
     body += '<div style="height:10px"></div><button class="btn ghost" data-a="closeSheet">סגירה</button></div>';
     sheet(body, true);
@@ -1680,6 +1741,7 @@
   }
   const rint = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
   const fmtN = (n) => (n < 0 ? '−' + -n : String(n));
+  const askQ = (q) => (q.includes('=') ? q : q + ' = ?');
   const par = (n) => (n < 0 ? '(' + fmtN(n) + ')' : String(n));
   function mgQ(lv) {
     const t = Math.random();
@@ -1702,7 +1764,7 @@
     }
     if (t < 0.3) { const a = rint(-12, 12), b = rint(-12, 12); return { q: par(a) + ' + ' + par(b), a: a + b }; }
     if (t < 0.5) { const a = rint(2, 13); return { q: a + '²', a: a * a }; }
-    if (t < 0.75) { const x = rint(2, 12), a = rint(2, 9), b = rint(1, 30); return { q: a + 'x + ' + b + ' = ' + (a * x + b) + ' ⟵ x', a: x }; }
+    if (t < 0.75) { const x = rint(2, 12), a = rint(2, 9), b = rint(1, 30); return { q: a + 'x + ' + b + ' = ' + (a * x + b) + ',  x = ?', a: x }; }
     const a = rint(-9, -2), b = rint(2, 9); return { q: par(a) + ' × ' + b, a: a * b };
   }
   // wrong answers that look right
@@ -1770,7 +1832,7 @@
     const cell = (k) => pad[k] || '<div></div>';
     app.innerHTML = '<div class="screen mg-screen">' + mgTop('🧩 מבוך המספרים', '<div class="mg-hearts">' + '❤️'.repeat(MZ.hearts) + '🤍'.repeat(3 - MZ.hearts) + '</div>') +
       '<div class="mz-map' + (anim ? ' ' + anim : '') + '" dir="ltr">' + grid + '</div>' +
-      '<div class="mg-q"><span class="mini">פותרים ובוחרים את הדלת עם התשובה הנכונה 🚪</span><b dir="ltr">' + MZ.q.q + ' = ?</b></div>' +
+      '<div class="mg-q"><span class="mini">פותרים ובוחרים את הדלת עם התשובה הנכונה 🚪</span><b dir="ltr">' + askQ(MZ.q.q) + '</b></div>' +
       '<div class="mz-pad" dir="ltr"><div></div>' + cell('up') + '<div></div>' + cell('left') + '<div class="mz-mid"><b>' + (MZ.path.length - 1 - MZ.i) + '</b><small>צעדים</small></div>' + cell('right') + '<div></div>' + cell('down') + '<div></div></div></div>';
     keyHandler = (e) => {
       const k = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key];
@@ -1928,6 +1990,50 @@
     const gems = mgReward('frac', sc * 5);
     if (sc >= 6) { sfx.win(); confetti(80); }
     mgEnd(mascot(110, sc >= 6 ? 'star' : 'happy'), '🍕 ' + sc + ' מתוך ' + FR_ROUNDS, '<p class="mini">' + (rec ? '🏅 שיא חדש!' : 'השיא שלך: ' + m.best + '/' + FR_ROUNDS) + '</p>', gems, 'frac');
+  }
+  /* ❓ question of the day: one question a day, a streak of days, a bonus every 7 days */
+  function qodState() {
+    const s = S(), t = GM.today();
+    s.qod = s.qod || { day: '', streak: 0, best: 0, last: '' };
+    const Q = s.qod;
+    if (Q.day !== t) {
+      const q = mgQ(Math.min(mgLevel() + 1, 7));
+      Q.day = t; Q.q = q.q; Q.a = q.a; Q.opts = rng.shuffle([q.a].concat(mgWrong(q.a, 3))); Q.done = false; Q.ok = false;
+      const y = GM.today(Date.now() - 86400000);
+      if (Q.last !== y && Q.last !== t) Q.streak = 0;   // missed a day
+      GM.save();
+    }
+    return Q;
+  }
+  function qodCardHtml() {
+    const Q = qodState();
+    return '<div class="card row qod-card" data-a="qod"><span class="big-emoji">❓</span><div class="grow"><b>שאלת היום</b> <span class="mini">· 🔥 ' + Q.streak + ' ימים ברצף</span><div class="mini">' +
+      (Q.done ? (Q.ok ? '✅ ענית נכון היום! שאלה חדשה מחר' : '❌ לא הפעם — שאלה חדשה מחר') : 'שאלה אחת ביום · 25💎 · כל 7 ימים ברצף בונוס 100💎!') + '</div></div>' +
+      (Q.done ? '' : '<button class="btn small gold">לענות!</button>') + '</div>';
+  }
+  function qodSheet(msg) {
+    const Q = qodState();
+    let body = '<div style="text-align:center"><div style="font-size:46px">❓</div><h3 style="margin:2px 0">שאלת היום</h3><div class="mini">🔥 ' + Q.streak + ' ימים ברצף · השיא: ' + Q.best + '</div>' +
+      '<div class="qod-q" dir="ltr">' + askQ(Q.q) + '</div>';
+    if (Q.done) body += (msg || '<div class="fr-msg ' + (Q.ok ? 'ok' : 'bad') + '">' + (Q.ok ? '✅ נכון!' : '❌ התשובה: <b dir="ltr">' + fmtN(Q.a) + '</b>') + '</div>') + '<p class="mini">שאלה חדשה מחכה לך מחר 🌅</p>';
+    else body += '<div class="qod-opts">' + Q.opts.map((o, i) => '<button class="btn ghost" data-a="qodPick" data-v="' + i + '" dir="ltr">' + fmtN(o) + '</button>').join('') + '</div><p class="mini">יש רק ניסיון אחד — תחשוב טוב! 🤔</p>';
+    body += '<button class="btn ghost" data-a="closeSheet">סגירה</button></div>';
+    sheet(body, true);
+  }
+  function qodPick(i) {
+    const Q = qodState(); if (Q.done) return;
+    Q.done = true; Q.ok = Q.opts[+i] === Q.a;
+    let msg;
+    if (Q.ok) {
+      Q.streak++; Q.last = Q.day; Q.best = Math.max(Q.best, Q.streak);
+      const bonus = Q.streak % 7 === 0 ? 100 : 0;
+      S().gems += 25 + bonus; sfx.win(); confetti(bonus ? 140 : 60); if (bonus) fireworks(3);
+      msg = '<div class="fr-msg ok">✅ נכון! +25💎' + (bonus ? '<br>🔥 ' + Q.streak + ' ימים ברצף — בונוס +100💎!' : '') + '</div>';
+    } else {
+      Q.streak = 0; Q.last = Q.day; sfx.bad();
+      msg = '<div class="fr-msg bad">❌ התשובה הייתה <b dir="ltr">' + fmtN(Q.a) + '</b><br>הרצף מתחיל מחדש מחר 💪</div>';
+    }
+    GM.save(); qodSheet(msg); render();
   }
   function mgStop() {
     if (FL) { clearInterval(FL.timer); FL = null; }
@@ -2509,7 +2615,7 @@
       if (e.type === 'ach') return '<div class="reward-line" ' + st + '>🏆 הישג חדש: ' + e.a.e + ' ' + e.a.n + ' <span class="price">+' + e.a.g + '💎</span>' +
         (/^w_/.test(e.a.id) ? ' <button class="btn small gold" data-a="cert" data-v="' + e.a.id.slice(2) + '">🏅 התעודה שלי</button>' : '') + '</div>';
       if (e.type === 'skinUnlock') { const si = GM.skinInfo(e.skin); return '<div class="reward-line" ' + st + '>🔥 רצף מטורף! פתחת את <b>' + si.n + '</b> — לך לחנות ללבוש אותו!</div>'; }
-      if (e.type === 'pet') { const x = GM.PET_STAGES[e.stage]; return '<div class="reward-line" ' + st + '>' + x.e + ' ' + esc(S().petName || 'חיית המחמד שלך') + ' גדל והפך ל' + x.n + '!</div>'; }
+      if (e.type === 'pet') { return '<div class="reward-line" ' + st + '>' + GM.petEmoji(e.stage) + ' ' + esc(S().petName || 'חיית המחמד שלך') + ' גדל והפך ל' + GM.petStageName(e.stage) + '!</div>'; }
       if (e.type === 'goal') return '<div class="reward-line" ' + st + '>🎯 היעד היומי הושלם! <span class="price">+' + e.gems + '💎</span></div>';
       if (e.type === 'level') return '<div class="reward-line" ' + st + '>🎖️ עלית לרמה ' + e.level + '! <span class="price">+20💎</span></div>';
       return '';
@@ -2760,7 +2866,21 @@
     boss(v) { startBoss(v); },
     duo() { duoLobby(); },
     musicToggle() { S().music = S().music === false; GM.save(); if (S().music) { if (!S().sound) { S().sound = true; GM.save(); } musicStart(); } else musicStop(); render(); },
-    pet() { petSheet(); },
+    pet() { petTab = GM.pet().p.kind ? 'food' : 'kind'; petSheet(); },
+    qod() { qodSheet(); },
+    qodPick(v) { qodPick(v); },
+    petTab(v) { petTab = v; sfx.tap(); petSheet(); },
+    petTreat(v) {
+      const f = GM.PET_FOOD.find((x) => x.id === v), r = GM.petTreat(v);
+      if (!r.ok) { sfx.bad(); return petSheet(r.msg || ''); }
+      sfx.win(); const el = document.querySelector('.sheet .pet-huge'); if (el) { const b = el.getBoundingClientRect(); burst(b.left + b.width / 2, b.top + b.height / 2, 12, 80, [f.e, '💖', '✨']); }
+      petSheet('יאמי! ' + f.e + ' הוא אוהב את זה!' + (r.ev && r.ev.length ? '<br>🎉 הוא גדל והפך ל' + GM.petStageName(r.ev[0].stage) + '!' : ''));
+      if (r.ev && r.ev.length) { confetti(100); fireworks(2); }
+      render();
+    },
+    petPat() { const ok = GM.petPat(); ok ? sfx.tap() : sfx.bad(); petSheet(ok ? '💖 הוא גרגר מרוב הנאה!' : 'כבר ליטפת 3 פעמים היום — תחזור מחר 😊'); if (ok) { const el = document.querySelector('.sheet .pet-huge'); if (el) { const b = el.getBoundingClientRect(); burst(b.left + b.width / 2, b.top + b.height / 2, 8, 60, ['💖', '💕']); } } },
+    petAcc(v) { const r = GM.petBuyAcc(v); if (!r.ok) { sfx.bad(); return petSheet(r.msg || ''); } if (r.bought) { sfx.win(); confetti(40); } else sfx.tap(); petSheet(r.bought ? 'קנית ' + GM.PET_ACC.find((a) => a.id === v).e + ' — איזה יפה!' : ''); render(); },
+    petKind(v) { GM.petSetKind(v); sfx.win(); petTab = 'food'; petSheet('עכשיו הוא ' + GM.petKind().n + '! ' + GM.pet().info.e); render(); },
     petName() { const v = ((document.getElementById('petName') || {}).value || '').trim().slice(0, 14); S().petName = v; GM.save(); closeSheet(); render(); },
     puzzle() { puzzleSheet(); },
     puzzleOk() { puzzleCheck(); },
@@ -2912,6 +3032,147 @@
   act.install = installFlow;
   act.installHide = () => { S().installHide = true; GM.save(); render(); };
 
+  /* ===================== ⏳ time machine: puzzles from famous mathematicians ===================== */
+  const TM = [
+    { id: 'ahmes', y: '1650 לפנה״ס', who: 'אחמס', where: '🇪🇬 מצרים', e: '📜',
+      story: 'הסופר אחמס כתב על מגילת פפירוס חידה עתיקה: יש 7 בתים. בכל בית 7 חתולים. כל חתול תפס 7 עכברים. כל עכבר אכל 7 שיבולי חיטה.',
+      q: 'כמה שיבולים ניצלו בזכות החתולים?', a: 2401, hint: '7 × 7 × 7 × 7', why: '7 × 7 = 49 חתולים, × 7 = 343 עכברים, × 7 = 2,401 שיבולים!' },
+    { id: 'pythagoras', y: '530 לפנה״ס', who: 'פיתגורס', where: '🇬🇷 יוון', e: '📐',
+      story: 'פיתגורס גילה סוד על משולש ישר-זווית: אם מעלים בריבוע את שתי הצלעות הקצרות ומחברים — מקבלים את הצלע הארוכה בריבוע.',
+      q: 'במשולש ישר-זווית הצלעות הקצרות הן 6 ו-8. כמה אורך הצלע הארוכה?', a: 10, hint: '6² + 8² = 36 + 64 = ?²', why: '36 + 64 = 100, ו-10 × 10 = 100. אז הצלע היא 10!' },
+    { id: 'euclid', y: '300 לפנה״ס', who: 'אוקלידס', where: '🇬🇷 אלכסנדריה', e: '🏛️',
+      story: 'אוקלידס המציא דרך חכמה למצוא את המחלק המשותף הגדול ביותר של שני מספרים — ומשתמשים בה עד היום במחשבים!',
+      q: 'מה המספר הגדול ביותר שמחלק גם את 48 וגם את 18?', a: 6, hint: 'נסה: האם 9 מחלק את 48? ומה עם 6?', why: '48 = 6 × 8 ו-18 = 6 × 3. אין מספר גדול יותר שמחלק את שניהם.' },
+    { id: 'eratosthenes', y: '240 לפנה״ס', who: 'ארטוסתנס', where: '🇬🇷 יוון', e: '🧮',
+      story: 'ארטוסתנס המציא "נפה" שמסננת מספרים: מוחקים כפולות של 2, של 3, של 5... ומה שנשאר הם המספרים הראשוניים — שמתחלקים רק ב-1 ובעצמם.',
+      q: 'כמה מספרים ראשוניים יש בין 1 ל-30?', a: 10, hint: 'מתחילים: 2, 3, 5, 7, 11...', why: '2, 3, 5, 7, 11, 13, 17, 19, 23, 29 — בדיוק 10!' },
+    { id: 'diophantus', y: '250 לספירה', who: 'דיופנטוס', where: '🇬🇷 אלכסנדריה', e: '🪦',
+      story: 'על המצבה של דיופנטוס כתבו חידה: שישית מחייו היה ילד, עוד שתים-עשרה נער, עוד שביעית רווק, 5 שנים אחרי החתונה נולד בנו, הבן חי חצי מחיי אביו, ואביו חי עוד 4 שנים אחריו.',
+      q: 'בן כמה היה דיופנטוס כשנפטר?', a: 84, hint: 'המספר מתחלק ב-6, ב-12 וב-7...', why: '84: 14 ילד + 7 נער + 12 רווק + 5 + 42 (הבן) + 4 = 84!' },
+    { id: 'brahmagupta', y: '628', who: 'ברהמגופטה', where: '🇮🇳 הודו', e: '0️⃣',
+      story: 'ברהמגופטה היה מהראשונים שכתבו חוקים לאפס ולמספרים שליליים. הוא קרא למספרים חיוביים "רכוש" ולשליליים "חוב".',
+      q: 'יש לך 5 מטבעות, ואתה חייב 8. כמה יש לך באמת? <span dir="ltr">5 − 8 = ?</span>', a: -3, hint: 'אחרי שתחזיר 5, עדיין תהיה חייב...', why: '5 − 8 = −3. אתה עדיין חייב 3 מטבעות!' },
+    { id: 'khwarizmi', y: '820', who: 'אל-חוואריזמי', where: '🇮🇶 בגדד', e: '🔤',
+      story: 'אל-חוואריזמי כתב ספר על פתרון משוואות. מהשם שלו באה המילה "אלגוריתם", ומהספר שלו — המילה "אלגברה"!',
+      q: 'מספר ועוד אותו מספר ועוד 10 שווים 40. מה המספר? <span dir="ltr">x + x + 10 = 40</span>', a: 15, hint: 'קודם מורידים את ה-10: x + x = 30', why: 'x + x = 30, אז x = 15. בדיקה: 15 + 15 + 10 = 40 ✔' },
+    { id: 'fibonacci', y: '1202', who: 'פיבונאצ׳י', where: '🇮🇹 איטליה', e: '🐇',
+      story: 'פיבונאצ׳י שאל כמה זוגות ארנבים יהיו אם כל זוג מוליד זוג חדש כל חודש. יצאה סדרה מיוחדת: כל מספר הוא סכום שני הקודמים.',
+      q: 'מה המספר הבא? <span dir="ltr">1, 1, 2, 3, 5, 8, 13, 21, ?</span>', a: 34, hint: 'מחברים את שני האחרונים', why: '13 + 21 = 34. הסדרה הזאת מופיעה גם בפרחים ובשבלולים! 🌻' },
+    { id: 'gauss', y: '1787', who: 'גאוס', where: '🇩🇪 גרמניה', e: '👦',
+      story: 'כשגאוס היה בן 10, המורה ביקש מהכיתה לחבר את כל המספרים מ-1 עד 100 — כדי שיהיה לו שקט. גאוס פתר תוך דקה!',
+      q: 'כמה זה <span dir="ltr">1 + 2 + 3 + ... + 100</span>?', a: 5050, hint: '1 + 100 = 101, 2 + 99 = 101... כמה זוגות כאלה יש?', why: '50 זוגות שכל אחד שווה 101: 50 × 101 = 5,050!' },
+    { id: 'ramanujan', y: '1918', who: 'רמנוג׳ן', where: '🇮🇳 הודו', e: '🚕',
+      story: 'חבר של רמנוג׳ן הגיע אליו במונית מספר 1729 ואמר שזה מספר משעמם. רמנוג׳ן ענה: "לא! זה המספר הקטן ביותר שאפשר לכתוב כסכום של שתי חזקות שלישיות בשתי דרכים!"',
+      q: 'כמה זה <span dir="ltr">12³ + 1³</span>? <span dir="ltr">(12 × 12 × 12 + 1)</span>', a: 1729, hint: '12 × 12 = 144, ו-144 × 12 = ?', why: '1,728 + 1 = 1,729. וגם 10³ + 9³ = 1,000 + 729 = 1,729! 🤯' }
+  ];
+  const TM_PRIZE = 40;
+  function tmState() { const s = S(); s.tm = s.tm || { solved: [], tries: {} }; return s.tm; }
+  function tmCardHtml() {
+    const T = tmState();
+    return '<div class="card row tm-card"><span class="big-emoji">⏳</span><div class="grow"><h3 style="margin:0">מכונת הזמן</h3><div class="mini">חידות של מתמטיקאים מפורסמים מההיסטוריה · ' + T.solved.length + '/' + TM.length + ' · ' + TM_PRIZE + '💎 לכל חידה</div></div><button class="btn small gold" data-a="tm">לטוס! 🚀</button></div>';
+  }
+  function tmScreen() {
+    const T = tmState();
+    let h = '<div class="screen"><div class="lesson-top"><button class="x" data-a="tab" data-v="challenges">✕</button><div class="grow mg-title">⏳ מכונת הזמן</div><div class="mg-score">' + T.solved.length + '/' + TM.length + '</div></div><div class="scroll"><div class="tm-line">';
+    TM.forEach((x, i) => {
+      const done = T.solved.includes(x.id), open = i === 0 || T.solved.includes(TM[i - 1].id);
+      h += '<button class="tm-stop' + (done ? ' done' : open ? ' open' : ' locked') + '" ' + (open ? 'data-a="tmGo" data-v="' + x.id + '"' : 'data-a="tmLocked"') + '>' +
+        '<span class="tm-e">' + (open ? x.e : '🔒') + '</span><div class="grow"><b>' + (open ? x.who : '???') + '</b><small>' + x.y + ' · ' + x.where + '</small></div><span>' + (done ? '✅' : open ? '▶️' : '') + '</span></button>';
+    });
+    h += '</div>' + (T.solved.length === TM.length ? '<div class="card" style="text-align:center">🏆 פתרת את כל החידות של ההיסטוריה! אתה מתמטיקאי אמיתי!</div>' : '') + '</div></div>';
+    app.innerHTML = h; keyHandler = null;
+  }
+  function tmSheet(id, msg) {
+    const x = TM.find((t) => t.id === id), T = tmState(), done = T.solved.includes(id), tries = T.tries[id] || 0;
+    let b = '<div class="tm-sheet"><div class="tm-head"><span>' + x.e + '</span><div><b>' + x.who + '</b><small>' + x.y + ' · ' + x.where + '</small></div></div>' +
+      '<p class="tm-story">' + x.story + '</p><div class="tm-q">❓ ' + x.q + '</div>';
+    if (done) b += '<div class="fr-msg ok">✅ התשובה: <b dir="ltr">' + fmtN(x.a) + '</b></div><p class="mini">' + x.why + '</p>' + (msg || '');
+    else b += '<div class="row"><input class="input grow" id="tmIn" inputmode="numeric" dir="ltr" placeholder="התשובה שלך" autocomplete="off"><button class="btn small gold" data-a="tmCheck" data-v="' + id + '">בדיקה</button></div>' +
+      (msg || '') + (tries >= 2 ? '<div class="pt-box pt-tip"><b>💡 רמז:</b> <span dir="auto">' + x.hint + '</span></div>' : '');
+    b += '<button class="btn ghost" style="margin-top:10px" data-a="closeSheet">סגירה</button></div>';
+    sheet(b, true);
+    const inp = document.getElementById('tmIn'); if (inp) { inp.focus(); inp.onkeydown = (e) => { if (e.key === 'Enter') act.tmCheck(id); }; }
+  }
+  act.tm = () => { mgStop(); tmScreen(); };
+  act.tmLocked = () => { sfx.bad(); mgToast('🔒 קודם פותרים את החידה הקודמת', true); };
+  act.tmGo = (id) => { const i = TM.findIndex((t) => t.id === id); if (i < 0 || (i > 0 && !tmState().solved.includes(TM[i - 1].id))) return act.tmLocked(); sfx.tap(); tmSheet(id); };
+  act.tmCheck = (id) => {
+    const x = TM.find((t) => t.id === id), T = tmState(), raw = ((document.getElementById('tmIn') || {}).value || '').trim();
+    if (!raw) return;
+    const v = Number(raw.replace(/[−–]/g, '-').replace(/[^\d.-]/g, ''));
+    if (v === x.a) {
+      T.solved.push(id); S().gems += TM_PRIZE; GM.save(); sfx.win(); confetti(90);
+      tmSheet(id, '<div class="reward-line">💎 +' + TM_PRIZE + ' יהלומים!</div>'); tmScreen();
+    } else {
+      T.tries[id] = (T.tries[id] || 0) + 1; GM.save(); sfx.bad();
+      tmSheet(id, '<div class="fr-msg bad">❌ לא בדיוק... נסה שוב!</div>');
+    }
+  };
+
+  /* ===================== ✏️ question creator: write a question and share it as a link ===================== */
+  const b64e = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const b64d = (s) => JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/')))));
+  function qmCardHtml() {
+    return '<div class="card row"><span class="big-emoji">✏️</span><div class="grow"><h3 style="margin:0">יוצר השאלות</h3><div class="mini">ממציאים שאלה ושולחים לחברים בקישור — שינסו לפתור!</div></div><button class="btn small" data-a="qmMake">ליצור</button></div>';
+  }
+  function qmMakeSheet(msg) {
+    sheet('<div class="qm"><div style="text-align:center;font-size:42px">✏️</div><h3 style="text-align:center;margin:2px 0 10px">יוצר השאלות</h3>' +
+      '<label class="mini">השאלה שלך</label><textarea class="input" id="qmQ" maxlength="140" rows="3" placeholder="למשל: לדני יש 12 סוכריות והוא נתן חצי לחבר. כמה נשארו לו?"></textarea>' +
+      '<label class="mini">התשובה (מספר)</label><input class="input" id="qmA" inputmode="numeric" dir="ltr" maxlength="9" placeholder="6" autocomplete="off">' +
+      '<p class="mini">🔒 לא כותבים בשאלה שמות אמיתיים, כתובות או טלפונים.</p>' + (msg ? '<div class="fr-msg bad">' + msg + '</div>' : '') +
+      '<button class="btn gold" data-a="qmLink">🔗 ליצור קישור</button><button class="btn ghost" style="margin-top:8px" data-a="closeSheet">ביטול</button></div>', true);
+  }
+  act.qmMake = () => qmMakeSheet();
+  act.qmLink = () => {
+    const q = ((document.getElementById('qmQ') || {}).value || '').trim().slice(0, 140);
+    const raw = ((document.getElementById('qmA') || {}).value || '').trim().replace(/[−–]/g, '-');
+    const a = Number(raw.replace(/[^\d.-]/g, ''));
+    if (q.length < 5) return qmMakeSheet('צריך לכתוב שאלה 🙂');
+    if (raw === '' || !isFinite(a)) return qmMakeSheet('התשובה צריכה להיות מספר');
+    const url = location.origin + location.pathname + '#q=' + b64e({ q, a });
+    S().stats.madeQ = (S().stats.madeQ || 0) + 1; GM.save();
+    sheet('<div style="text-align:center"><div style="font-size:46px">🎉</div><h3>השאלה מוכנה!</h3><div class="qm-preview">' + esc(q) + '</div>' +
+      '<input class="input" id="qmUrl" dir="ltr" readonly value="' + esc(url) + '">' +
+      '<div class="grid2" style="margin-top:8px">' + (navigator.share ? '<button class="btn gold" data-a="qmShare">📤 לשתף</button>' : '') + '<button class="btn" data-a="qmCopy">📋 להעתיק</button></div>' +
+      '<button class="btn ghost" style="margin-top:8px" data-a="closeSheet">סגירה</button></div>', true);
+  };
+  act.qmCopy = () => {
+    const i = document.getElementById('qmUrl'); if (!i) return;
+    i.select(); (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).catch(() => document.execCommand('copy'));
+    mgToast('📋 הקישור הועתק!');
+  };
+  act.qmShare = () => { const i = document.getElementById('qmUrl'); if (i && navigator.share) navigator.share({ title: 'חידה ממתמטיקוויסט', text: 'תצליח לפתור את השאלה שלי? 🤔', url: i.value }).catch(() => {}); };
+  let QM = null;
+  function qmSolveSheet(msg) {
+    let b = '<div style="text-align:center"><div style="font-size:46px">📨</div><h3 style="margin:2px 0">קיבלת שאלה מחבר!</h3><div class="qm-preview">' + esc(QM.q) + '</div>';
+    if (QM.done) b += '<div class="fr-msg ' + (QM.ok ? 'ok' : 'bad') + '">' + (QM.ok ? '✅ נכון! כל הכבוד!' : '🤔 התשובה: <b dir="ltr">' + fmtN(QM.a) + '</b>') + '</div><button class="btn gold" style="margin-top:10px" data-a="qmMake">✏️ ליצור שאלה משלי</button>';
+    else b += '<div class="row"><input class="input grow" id="qmIn" inputmode="numeric" dir="ltr" placeholder="התשובה שלך" autocomplete="off"><button class="btn small gold" data-a="qmTry">בדיקה</button></div>' + (msg || '');
+    b += '<button class="btn ghost" style="margin-top:8px" data-a="closeSheet">סגירה</button></div>';
+    sheet(b, true);
+    const inp = document.getElementById('qmIn'); if (inp) inp.onkeydown = (e) => { if (e.key === 'Enter') act.qmTry(); };
+  }
+  act.qmTry = () => {
+    if (!QM) return;
+    const raw = ((document.getElementById('qmIn') || {}).value || '').trim(); if (!raw) return;
+    const v = Number(raw.replace(/[−–]/g, '-').replace(/[^\d.-]/g, ''));
+    QM.tries++;
+    if (v === QM.a) { QM.done = true; QM.ok = true; sfx.win(); confetti(70); return qmSolveSheet(); }
+    sfx.bad();
+    if (QM.tries >= 3) { QM.done = true; return qmSolveSheet(); }
+    qmSolveSheet('<div class="fr-msg bad">❌ לא... עוד ' + (3 - QM.tries) + ' ניסיונות</div>');
+  };
+  // a link ending in #q=... opens a friend's question
+  function qmFromHash() {
+    const m = location.hash.match(/^#q=([A-Za-z0-9_-]+)$/); if (!m) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    try {
+      const o = b64d(m[1]);
+      if (typeof o.q !== 'string' || typeof o.a !== 'number' || !isFinite(o.a)) return;
+      QM = { q: o.q.slice(0, 140), a: o.a, tries: 0, done: false, ok: false };
+      setTimeout(qmSolveSheet, 900);
+    } catch (e) { /* broken link — ignore */ }
+  }
+
   window.MQUI = { render, act, get session() { return session; } };
   render();
   GM.statsPing();
@@ -2920,4 +3181,5 @@
     history.replaceState(null, '', location.pathname + location.search);
     setTimeout(installFlow, 1200);
   }
+  qmFromHash();
 })();

@@ -267,12 +267,35 @@
     { id: 'skin_penguin', n: 'פאי פינגווין', d: 'בטן לבנה ומקור כתום 🐧', r: 'event', secret: true, event: 'winter', value: 250 },
     { id: 'skin_snowman', n: 'פאי איש שלג', d: 'כובע צילינדר ואף גזר ⛄', r: 'event', secret: true, event: 'winter', value: 250 },
     { id: 'skin_polar', n: 'פאי דוב קוטב', d: 'לבן ורך מהקוטב הצפוני 🐻‍❄️', r: 'event', secret: true, event: 'winter', value: 250 },
-    { id: 'skin_skater', n: 'פאי מחליק', d: 'מחממי אוזניים ומחליקי קרח ⛸️', r: 'event', secret: true, event: 'winter', value: 250 }
+    { id: 'skin_skater', n: 'פאי מחליק', d: 'מחממי אוזניים ומחליקי קרח ⛸️', r: 'event', secret: true, event: 'winter', value: 250 },
+    // 🎭 Purim: only from the Purim chest, only around Purim
+    { id: 'skin_clown', n: 'פאי ליצן', d: 'אף אדום, שיער כתום וכובע מצחיק 🤡', r: 'event', secret: true, event: 'purim', value: 250 },
+    { id: 'skin_king', n: 'פאי המלך', d: 'כתר זהב, גלימה אדומה וזקן מלכותי 👑', r: 'event', secret: true, event: 'purim', value: 250 },
+    { id: 'skin_queen', n: 'פאי המלכה', d: 'נזר כסף ועגילי זהב 👸', r: 'event', secret: true, event: 'purim', value: 250 },
+    { id: 'skin_mask', n: 'פאי במסכה', d: 'מסכת נשף מזהב עם נוצות 🎭', r: 'event', secret: true, event: 'purim', value: 250 },
+    { id: 'skin_hamantash', n: 'פאי אוזן המן', d: 'בצק זהוב עם מילוי פרג 🥟', r: 'event', secret: true, event: 'purim', value: 250 }
   ];
-  // which season event is on right now (winter = December–February)
+  // Purim dates (14 Adar); the event runs from 3 weeks before until 3 days after
+  const PURIM = ['2027-03-23', '2028-03-12', '2029-03-01', '2030-03-19', '2031-03-09', '2032-02-26'];
+  function purimWindow(d) {
+    for (const p of PURIM) {
+      const day = new Date(p + 'T00:00:00'), start = new Date(day - 21 * 86400000), end = new Date(+day + 4 * 86400000);
+      if (d < end) return { start, end, day };
+    }
+    return null;
+  }
+  // which season event is on right now (Purim first, otherwise winter = December–February)
   function seasonEvent(d) {
     d = d || new Date(); const m = d.getMonth();
-    if (m === 11 || m <= 1) { const end = new Date(m === 11 ? d.getFullYear() + 1 : d.getFullYear(), 2, 1); return { id: 'winter', e: '❄️', n: 'אירוע החורף', end, daysLeft: Math.ceil((end - d) / 86400000) }; }
+    const pw = purimWindow(d);
+    if (pw && d >= pw.start) return { id: 'purim', e: '🎭', n: 'אירוע פורים', end: pw.end, daysLeft: Math.ceil((pw.end - d) / 86400000), what: 'סקיני פורים', when: 'בפורים' };
+    if (m === 11 || m <= 1) { const end = new Date(m === 11 ? d.getFullYear() + 1 : d.getFullYear(), 2, 1); return { id: 'winter', e: '❄️', n: 'אירוע החורף', end, daysLeft: Math.ceil((end - d) / 86400000), what: 'סקיני החורף', when: 'בחורף' }; }
+    return null;
+  }
+  // the next event that hasn't started yet (for a "coming soon" card)
+  function nextEvent(d) {
+    d = d || new Date(); const pw = purimWindow(d);
+    if (pw && d < pw.start) return { id: 'purim', e: '🎭', n: 'אירוע פורים', start: pw.start, daysTo: Math.ceil((pw.start - d) / 86400000) };
     return null;
   }
   function buyEventSkin(id) {
@@ -327,15 +350,71 @@
     if (!p.hatched && Math.max(S.streak || 0, S.bestStreak || 0) >= PET_HATCH) { p.hatched = Date.now(); p.justHatched = true; save(); }
     let st = 0;
     if (p.hatched) { st = 1; for (let i = 2; i < PET_STAGES.length; i++) if (p.food >= PET_STAGES[i].need) st = i; }
-    const next = PET_STAGES[st + 1];
-    return { p, stage: st, info: PET_STAGES[st], next, daysLeft: Math.max(0, PET_HATCH - Math.max(S.streak || 0, S.bestStreak || 0)) };
+    const look = (i) => (PET_STAGES[i] ? Object.assign({}, PET_STAGES[i], { e: petEmoji(i), n: petStageName(i) }) : undefined);
+    const next = look(st + 1);
+    return { p, stage: st, info: look(st), next, daysLeft: Math.max(0, PET_HATCH - Math.max(S.streak || 0, S.bestStreak || 0)) };
   }
   function feedPet(n) {
     const before = pet(); if (!before.p.hatched) return [];
-    before.p.food += n;
+    before.p.food += petHappy() >= 70 ? n * 2 : n;   // a happy pet grows twice as fast
     const after = pet();
     return after.stage > before.stage ? [{ type: 'pet', stage: after.stage }] : [];
   }
+  /* 🐾 pet care: pick the animal, give treats for gems, buy and wear accessories */
+  const PET_KINDS = [
+    { id: 'dragon', n: 'דרקון', e: ['🥚', '🐣', '🐥', '🦎', '🐲', '🐉'], names: ['ביצה', 'גוזל בוקע', 'אפרוח', 'לטאון', 'דרקונון', 'דרקון אגדי'] },
+    { id: 'cat', n: 'חתול', e: ['🥚', '🐣', '🐱', '🐈', '🐯', '🦁'], names: ['ביצה', 'גוזל בוקע', 'חתלתול', 'חתול', 'נמר', 'מלך האריות'] },
+    { id: 'dog', n: 'כלב', e: ['🥚', '🐣', '🐶', '🐕', '🦮', '🐺'], names: ['ביצה', 'גוזל בוקע', 'גור', 'כלב', 'כלב גיבור', 'זאב אגדי'] },
+    { id: 'sea', n: 'ים', e: ['🥚', '🐣', '🐟', '🐠', '🐬', '🐳'], names: ['ביצה', 'גוזל בוקע', 'דגיג', 'דג צבעוני', 'דולפין', 'לוויתן ענק'] },
+    { id: 'bird', n: 'ציפור', e: ['🥚', '🐣', '🐤', '🐦', '🦜', '🦅'], names: ['ביצה', 'גוזל בוקע', 'אפרוחון', 'ציפור', 'תוכי', 'נשר אגדי'] },
+    { id: 'unicorn', n: 'חד-קרן', e: ['🥚', '🐣', '🐴', '🐎', '🦄', '🦄'], names: ['ביצה', 'גוזל בוקע', 'סייח', 'סוס', 'חד-קרן', 'חד-קרן אגדי'] }
+  ];
+  const PET_FOOD = [
+    { id: 'apple', e: '🍎', n: 'תפוח', price: 5, happy: 15 },
+    { id: 'cookie', e: '🍪', n: 'עוגייה', price: 10, happy: 35 },
+    { id: 'cake', e: '🍰', n: 'עוגה', price: 25, happy: 100, grow: 10 }
+  ];
+  const PET_ACC = [
+    { id: 'bow', e: '🎀', n: 'פפיון', price: 30 }, { id: 'tophat', e: '🎩', n: 'כובע קוסם', price: 40 },
+    { id: 'cap', e: '🧢', n: 'כובע מצחייה', price: 40 }, { id: 'shades', e: '🕶️', n: 'משקפי שמש', price: 50 },
+    { id: 'flower', e: '🌸', n: 'פרח', price: 25 }, { id: 'party', e: '🥳', n: 'כובע מסיבה', price: 60 },
+    { id: 'star', e: '⭐', n: 'כוכב', price: 70 }, { id: 'crown', e: '👑', n: 'כתר', price: 150 }
+  ];
+  const petKind = () => PET_KINDS.find((k) => k.id === (S.pet && S.pet.kind)) || PET_KINDS[0];
+  const petEmoji = (stage) => petKind().e[stage];
+  const petStageName = (stage) => petKind().names[stage];
+  // happiness drops ~25 points a day since the last treat
+  function petHappy() {
+    const p = S.pet || {}; if (!p.hatched) return 100;
+    const base = p.happy == null ? 80 : p.happy, at = p.happyAt || p.hatched;
+    return Math.max(0, Math.min(100, Math.round(base - ((Date.now() - at) / 86400000) * 25)));
+  }
+  function setHappy(v) { S.pet.happy = Math.max(0, Math.min(100, v)); S.pet.happyAt = Date.now(); }
+  function petTreat(id) {
+    const f = PET_FOOD.find((x) => x.id === id), P = pet();
+    if (!f || !P.p.hatched) return { ok: false };
+    if (S.gems < f.price) return { ok: false, msg: 'חסרים יהלומים 💎' };
+    if (petHappy() >= 100) return { ok: false, msg: 'הוא שבע ומאושר! 😊' };
+    S.gems -= f.price; setHappy(petHappy() + f.happy);
+    let ev = [];
+    if (f.grow) ev = feedPet(f.grow);
+    save(); return { ok: true, ev };
+  }
+  function petPat() {
+    const p = pet().p; if (!p.hatched) return false;
+    const t = today(); if (p.patDay !== t) { p.patDay = t; p.pats = 0; }
+    if (p.pats >= 3) return false;
+    p.pats++; setHappy(petHappy() + 5); save(); return true;
+  }
+  function petBuyAcc(id) {
+    const a = PET_ACC.find((x) => x.id === id), p = pet().p;
+    if (!a) return { ok: false };
+    p.acc = p.acc || [];
+    if (p.acc.includes(id)) { p.wear = p.wear === id ? '' : id; save(); return { ok: true, wore: true }; }
+    if (S.gems < a.price) return { ok: false, msg: 'חסרים יהלומים 💎' };
+    S.gems -= a.price; p.acc.push(id); p.wear = id; save(); return { ok: true, bought: true };
+  }
+  function petSetKind(id) { if (!PET_KINDS.some((k) => k.id === id)) return; pet().p.kind = id; save(); }
 
   /* 🧠 puzzle of the day */
   const PUZZLES = [
@@ -391,7 +470,9 @@
     { id: 'chest_silver', n: 'תיבת כסף', price: 400, gems: 0.35, gemRange: [200, 650], odds: { common: 30, rare: 40, epic: 25, legendary: 5 } },
     { id: 'chest_legend', n: 'תיבת אגדה', price: 1000, gems: 0.2, gemRange: [700, 1800], odds: { common: 0, rare: 25, epic: 45, legendary: 30 } },
     // ❄️ the ONLY way to get the winter skins — sold only in winter
-    { id: 'chest_winter', n: 'תיבת חורף', price: 350, gems: 0.25, gemRange: [100, 300], odds: { event: 100 }, event: 'winter' }
+    { id: 'chest_winter', n: 'תיבת חורף', price: 350, gems: 0.25, gemRange: [100, 300], odds: { event: 100 }, event: 'winter' },
+    // 🎭 the ONLY way to get the Purim skins — sold only around Purim
+    { id: 'chest_purim', n: 'תיבת פורים', price: 350, gems: 0.25, gemRange: [100, 300], odds: { event: 100 }, event: 'purim' }
   ];
   function pickWeighted(obj, r) {
     const total = Object.values(obj).reduce((a, b) => a + b, 0);
@@ -404,7 +485,7 @@
     rand = rand || Math.random;
     const ch = CHESTS.find((c) => c.id === id);
     if (!ch) return 'אין תיבה כזאת';
-    if (ch.event) { const ev = seasonEvent(); if (!ev || ev.id !== ch.event) return 'האירוע הסתיים 😢 התיבה תחזור בחורף הבא'; }
+    if (ch.event) { const ev = seasonEvent(); if (!ev || ev.id !== ch.event) return 'האירוע הסתיים 😢 התיבה תחזור ' + (ch.event === 'purim' ? 'בפורים הבא' : 'בחורף הבא'); }
     if (S.gems < ch.price) return 'אין מספיק יהלומים';
     S.gems -= ch.price;
     S.stats.chestsOpened = (S.stats.chestsOpened || 0) + 1;
@@ -580,7 +661,7 @@
     refreshStreak, ensureQuests, questInfo, ACH, SHOP, buy, boostOn, multFor, addXp, todayXp, recordAnswer, finishLesson, finishLightning,
     applyPlacement, exportCode, importCode, reset, checkAch, MAX_LVL, LESSONS_PER_LVL, LESSON_LEN, GOAL_GEMS,
     RARITY, SKIN_INFO, skinInfo, CHESTS, openChest, redeemCode, codeHash,
-    seasonEvent, buyEventSkin, WHEEL, wheelReady, spinWheel, BOSSES, BOSS_HITS, BOSS_HEARTS, BOSS_PRIZE, BOSS_AGAIN, bossReady, bossBeaten, bossWin,
-    PET_HATCH, PET_STAGES, pet, feedPet, puzzleToday, answerPuzzle
+    seasonEvent, nextEvent, buyEventSkin, WHEEL, wheelReady, spinWheel, BOSSES, BOSS_HITS, BOSS_HEARTS, BOSS_PRIZE, BOSS_AGAIN, bossReady, bossBeaten, bossWin,
+    PET_HATCH, PET_STAGES, pet, feedPet, PET_KINDS, PET_FOOD, PET_ACC, petKind, petEmoji, petStageName, petHappy, petTreat, petPat, petBuyAcc, petSetKind, puzzleToday, answerPuzzle
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
