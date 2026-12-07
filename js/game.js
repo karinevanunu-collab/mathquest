@@ -214,8 +214,21 @@
     for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
     return h.toString(16).padStart(8, '0');
   }
+  /* gift codes: gems, once per device, only until a set time */
+  const GIFT_CODES = {
+    '63ba794f': { gems: 1000, until: Date.parse('2026-12-07T14:15:00+02:00') }   // Ari's gift to friends, for one hour
+  };
   function redeemCode(code) {
-    const id = SECRET_CODES[codeHash(String(code || '').toUpperCase().replace(/\s+/g, ''))];
+    const hash = codeHash(String(code || '').toUpperCase().replace(/\s+/g, ''));
+    const gift = GIFT_CODES[hash];
+    if (gift) {
+      S.usedGifts = S.usedGifts || [];
+      if (S.usedGifts.includes(hash)) return { ok: false, msg: 'כבר השתמשת בקוד הזה 🎁' };
+      if (Date.now() > gift.until) return { ok: false, msg: 'הזמן של הקוד הזה נגמר ⏰' };
+      S.usedGifts.push(hash); S.gems += gift.gems; save();
+      return { ok: true, gems: gift.gems };
+    }
+    const id = SECRET_CODES[hash];
     if (!id) return { ok: false, msg: 'הקוד לא נכון 🤔' };
     if (S.owned.includes(id)) return { ok: false, msg: 'כבר יש לך אותו בתיק 🎒', skin: id };
     S.owned.push(id); S.skin = id; save();

@@ -2818,6 +2818,11 @@
     secretOk() {
       const i = document.getElementById('sc'); if (!i) return;
       const r = GM.redeemCode(i.value);
+      if (r.ok && r.gems) {
+        closeSheet(); render(); sfx.win(); confetti(120);
+        sheet('<div style="text-align:center"><div style="font-size:64px">🎁</div><h2 style="margin:4px 0">קיבלת מתנה!</h2><div style="font-size:34px;font-weight:800;color:#0891b2">+' + r.gems + ' 💎</div><p class="mini">מתנה מהיוצר של מתמטיקוויסט 💙</p><button class="btn gold" data-a="closeSheet">תודה! 🎉</button></div>', true);
+        return;
+      }
       if (r.ok) { closeSheet(); render(); creatorParty(r.skin); return; }
       const m = document.getElementById('scMsg'); if (m) m.textContent = r.msg;
       sfx.bad(); i.select();
