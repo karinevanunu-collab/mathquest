@@ -203,7 +203,8 @@
     epic: { n: 'אפי', c: '#9333ea' }, legendary: { n: 'אגדי', c: '#ea580c' }, mythic: { n: 'מיתי', c: '#ca8a04' },
     creator: { n: 'יוצר', c: 'linear-gradient(90deg,#16a34a,#0ea5e9,#a855f7)' },
     family: { n: 'משפחת היוצר', c: 'linear-gradient(90deg,#ef4444,#f59e0b,#2563eb)' },
-    event: { n: 'אירוע חורף', c: 'linear-gradient(90deg,#38bdf8,#6366f1)' }
+    event: { n: 'אירוע חורף', c: 'linear-gradient(90deg,#38bdf8,#6366f1)' },
+    event_purim: { n: 'אירוע פורים', c: 'linear-gradient(90deg,#ec4899,#f59e0b)' }   // skins with event:'purim'
   };
   /* secret skins: never in chests, never shown to anyone who doesn't own them.
      Only a hash of the code is kept here (FNV-1a of the code in capitals, no spaces). */

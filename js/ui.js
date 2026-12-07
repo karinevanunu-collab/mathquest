@@ -896,7 +896,7 @@
   }
   function oddsText(ch) {
     const total = Object.values(ch.odds).reduce((a, b) => a + b, 0);
-    const chips = Object.entries(ch.odds).filter(([, v]) => v > 0).map(([r, v]) => '<span class="rar" style="background:' + GM.RARITY[r].c + '">' + GM.RARITY[r].n + ' <span dir="ltr">' + Math.max(1, Math.round((v / total) * (1 - ch.gems) * 100)) + '%</span></span>');
+    const chips = Object.entries(ch.odds).filter(([, v]) => v > 0).map(([r0, v]) => { const r = rarKey(r0, ch.event); return '<span class="rar" style="background:' + GM.RARITY[r].c + '">' + GM.RARITY[r].n + ' <span dir="ltr">' + Math.max(1, Math.round((v / total) * (1 - ch.gems) * 100)) + '%</span></span>'; });
     return '<div class="odds">' + chips.join('') + '<span class="rar" style="background:#06b6d4">💎 <span dir="ltr">' + Math.round(ch.gems * 100) + '%</span></span></div>' +
       'יהלומים: <span dir="ltr">' + ch.gemRange[0] + '–' + ch.gemRange[1] + '</span> 💎';
   }
@@ -906,7 +906,9 @@
       '<button class="btn small" data-a="openChest" data-v="' + ch.id + '" ' + (s.gems < ch.price ? 'disabled' : '') + '>' + ch.price + '💎</button></div>').join('') +
       '<p class="mini" style="text-align:center">סקין שכבר יש לך הופך לחצי מהערך שלו ביהלומים 💎</p>';
   }
-  function rarityTag(r) { return '<span class="rar" style="background:' + GM.RARITY[r].c + '">' + GM.RARITY[r].n + '</span>'; }
+  // event skins say which event they come from (winter / Purim)
+  function rarKey(r, ev) { return r === 'event' && ev === 'purim' ? 'event_purim' : r; }
+  function rarityTag(r, skinId) { const k = rarKey(r, skinId && (GM.skinInfo(skinId) || {}).event); return '<span class="rar" style="background:' + GM.RARITY[k].c + '">' + GM.RARITY[k].n + '</span>'; }
   /* skin card in the shop (bag=false): owned → "✔ בתיק"; in the backpack (bag=true): tap to wear */
   function skinCard(id, name, sub, r, owned, bag) {
     const cur = (S().skin || 'skin_classic') === id;
@@ -915,7 +917,7 @@
     const label = bag ? (cur ? '✓ לובש עכשיו' : 'לחצו ללבוש') : owned ? '✔ בתיק' : sub;
     return '<div class="skin-card ' + (owned ? '' : 'locked') + (on ? ' on' : '') + (!bag && owned ? ' got' : '') + '"' + act + '>' +
       '<div class="sc-pic">' + mascot(64, 'happy', bag ? undefined : 'hat_none', id) + (owned ? '' : '<span class="sc-lock">🔒</span>') + '</div>' +
-      '<b>' + name + '</b>' + (r ? rarityTag(r) : '') + '<small>' + label + '</small></div>';
+      '<b>' + name + '</b>' + (r ? rarityTag(r, id) : '') + '<small>' + label + '</small></div>';
   }
   function skinCollectionHtml() {
     const s = S();
@@ -1012,7 +1014,7 @@
         inner += '<div class="co-prize gems">💎</div><div class="co-name">+' + res.gems + ' יהלומים!</div>';
       } else {
         const info = GM.skinInfo(res.skin);
-        inner += '<div class="co-prize">' + mascot(150, 'star', 'hat_none', res.skin) + '</div>' + rarityTag(res.rarity) +
+        inner += '<div class="co-prize">' + mascot(150, 'star', 'hat_none', res.skin) + '</div>' + rarityTag(res.rarity, res.skin) +
           '<div class="co-name">' + info.n + '</div>' +
           (res.dup ? '<div class="co-sub">כבר יש לך אותו — קיבלת במקום <b>+' + res.gems + '💎</b></div>' : '<div class="co-sub">🆕 סקין חדש לאוסף!</div>');
       }
@@ -2800,7 +2802,7 @@
       '<div class="gp-trophy">' + P.icon + '</div>' +
       '<div class="gp-pi">' + mascot(140, 'star', 'hat_none', sid) + '</div>' +
       '<h1 class="gp-title">' + P.title + '</h1>' +
-      '<div class="gp-sub">' + rarityTag(GM.skinInfo(sid).r) + P.sub + '<br>הוא כבר עליך, ומחכה ב🎒 תיק הגב.</div>' +
+      '<div class="gp-sub">' + rarityTag(GM.skinInfo(sid).r, sid) + P.sub + '<br>הוא כבר עליך, ומחכה ב🎒 תיק הגב.</div>' +
       '<button class="btn gold" data-a="goalClose">' + P.btn + '</button></div>';
     document.body.appendChild(el);
     goalFanfare();
@@ -2856,8 +2858,9 @@
     buyEvent(v) {
       const err = GM.buyEventSkin(v);
       if (err) { sheet('<h3>' + err + '</h3><button class="btn" data-a="closeSheet">אוקיי</button>', true); return; }
-      sfx.win(); confetti(80); themeRush(26, 'down', ['❄️', '✨', '❄️']);
-      sheet('<div style="text-align:center">' + mascot(130, 'star', 'hat_none', v) + '<h2>' + GM.skinInfo(v).n + ' שלך! ❄️</h2><p class="mini">הוא נשאר אצלך לתמיד, גם אחרי שהחורף נגמר.</p>' +
+      const purim = (GM.skinInfo(v) || {}).event === 'purim';
+      sfx.win(); confetti(80); themeRush(26, 'down', purim ? ['🎭', '🎉', '🍬', '✨'] : ['❄️', '✨', '❄️']);
+      sheet('<div style="text-align:center">' + mascot(130, 'star', 'hat_none', v) + '<h2>' + GM.skinInfo(v).n + ' שלך! ' + (purim ? '🎭' : '❄️') + '</h2><p class="mini">הוא נשאר אצלך לתמיד, גם אחרי ש' + (purim ? 'פורים נגמר' : 'החורף נגמר') + '.</p>' +
         '<button class="btn gold" data-a="chestWear" data-v="' + v + '">לבוש עכשיו! 😎</button><div style="height:8px"></div><button class="btn ghost" data-a="closeSheetRender">סגירה</button></div>', true);
       act.chestWear = (id) => { S().skin = id; GM.save(); closeSheet(); render(); };
     },
