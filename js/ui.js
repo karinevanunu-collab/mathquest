@@ -512,7 +512,15 @@
       hat_cap: '<path d="M26 24 Q50 0 74 24 Z" fill="#2563eb"/><path d="M70 22 L90 26 L72 28 Z" fill="#1d4ed8"/><circle cx="50" cy="10" r="3" fill="#fff"/>',
       hat_grad: '<path d="M22 14 L50 2 L78 14 L50 26 Z" fill="#111827"/><rect x="38" y="16" width="24" height="10" fill="#111827"/><path d="M76 14 L78 30" stroke="#fbbf24" stroke-width="2.5"/><circle cx="78" cy="31" r="3" fill="#fbbf24"/>',
       hat_wizard: '<path d="M30 24 L54 -14 L70 24 Z" fill="#4c1d95"/><ellipse cx="50" cy="24" rx="26" ry="5" fill="#5b21b6"/><text x="47" y="12" font-size="10" fill="#fde047">★</text><text x="56" y="0" font-size="7" fill="#fde047">★</text>',
-      hat_crown: '<path d="M30 22 L32 2 L41 13 L50 -2 L59 13 L68 2 L70 22 Z" fill="#fbbf24" stroke="#d97706" stroke-width="2"/><circle cx="50" cy="12" r="3" fill="#ef4444"/><circle cx="38" cy="16" r="2" fill="#3b82f6"/><circle cx="62" cy="16" r="2" fill="#22c55e"/>'
+      hat_crown: '<path d="M30 22 L32 2 L41 13 L50 -2 L59 13 L68 2 L70 22 Z" fill="#fbbf24" stroke="#d97706" stroke-width="2"/><circle cx="50" cy="12" r="3" fill="#ef4444"/><circle cx="38" cy="16" r="2" fill="#3b82f6"/><circle cx="62" cy="16" r="2" fill="#22c55e"/>',
+      // 🤓 Pi the teacher: round see-through glasses (the eyes still show) and a pencil behind the ear
+      hat_teacher: '<g fill="rgba(255,255,255,.18)" stroke="#7c2d12" stroke-width="2.8"><circle cx="38" cy="46" r="11"/><circle cx="62" cy="46" r="11"/></g>' +
+        '<path d="M49 44 Q50 41 51 44" stroke="#7c2d12" stroke-width="2.8" fill="none"/><path d="M27 44 L17 39 M73 44 L83 39" stroke="#7c2d12" stroke-width="2.8" stroke-linecap="round"/>' +
+        '<path d="M31 40 L36 37" stroke="#fff" stroke-width="2" opacity=".7" stroke-linecap="round"/><path d="M55 40 L60 37" stroke="#fff" stroke-width="2" opacity=".7" stroke-linecap="round"/>' +
+        '<g transform="rotate(-38 80 26)"><rect x="66" y="23" width="26" height="6" rx="1.5" fill="#facc15" stroke="#a16207" stroke-width="1"/><path d="M92 23 L99 26 L92 29 Z" fill="#fde68a"/><path d="M97 25.2 L99 26 L97 26.8 Z" fill="#1f2937"/><rect x="62" y="23" width="5" height="6" rx="1.5" fill="#f9a8d4"/></g>' +
+        // 📏 an old-school wooden ruler in the hand — used only for pointing at the board
+        '<g class="pi-ruler"><g transform="rotate(28 90 40)"><rect x="86.5" y="-10" width="8" height="54" rx="1.5" fill="#d97706" stroke="#92400e" stroke-width="1.2"/>' +
+        '<path d="M86.5 -4 h3 M86.5 2 h4.5 M86.5 8 h3 M86.5 14 h4.5 M86.5 20 h3 M86.5 26 h4.5 M86.5 32 h3" stroke="#78350f" stroke-width="1"/></g></g>'
     };
     const eyes = hat === 'hat_glasses' ? '' : moodEyes ? moodEyes : '<ellipse cx="38" cy="46" rx="7" ry="8" fill="#fff"/><ellipse cx="62" cy="46" rx="7" ry="8" fill="#fff"/><circle cx="39" cy="47" r="4" fill="#1f2937"/><circle cx="63" cy="47" r="4" fill="#1f2937"/><circle cx="40.5" cy="45" r="1.5" fill="#fff"/><circle cx="64.5" cy="45" r="1.5" fill="#fff"/>';
     return '<span class="mascot' + (sk.fx ? ' fx-' + sk.fx : '') + '"><svg width="' + size + '" height="' + size + '" viewBox="0 -16 100 120" aria-label="פאי">' +
@@ -2551,14 +2559,52 @@
     const diag = diagnose(q, s);
     const tips = (MQ.TIPS && MQ.TIPS[q.skill]) || [];
     const tip = tips.length ? rng.pick(tips) : '';
-    return '<div class="pi-teach"><div class="pt-pi talking">' + mascot(64, 'happy') + '</div>' +
+    TR = { q, diag, tip, i: 0 };
+    return '<div class="pi-teach"><div class="pt-pi talking">' + mascot(64, 'happy', 'hat_teacher') + '</div>' +
       '<div class="pt-bubble"><div class="pt-hi">' + rng.pick(TEACH_HI) + '</div>' +
+      '<button class="btn gold tr-open" data-a="teachRoom">🤓 פאי המורה: תסביר לי לאט, צעד אחרי צעד</button>' +
       (diag ? '<div class="pt-box pt-diag"><b>🔍 מה קרה?</b><div>' + diag + '</div></div>' : '') +
       '<div class="pt-box pt-ans"><b>✅ התשובה הנכונה:</b> ' + MQ.answerHtml(q) + '</div>' +
       '<div class="pt-box pt-steps"><b>👣 צעד אחרי צעד:</b><ol>' + q.sol.map((x, i) => '<li style="--i:' + i + '">' + x + '</li>').join('') + '</ol></div>' +
       (tip ? '<div class="pt-box pt-tip" style="--i:' + q.sol.length + '"><b>💡 כלל לזכור:</b> ' + tip + '</div>' : '') +
       '</div></div>';
   }
+  /* 🏫 the classroom: Pi the teacher explains on a chalkboard, one step at a time, and waits for "got it" */
+  let TR = null;
+  const TR_LEAD = ['קודם כול:', 'עכשיו הצעד הבא:', 'שים לב, עכשיו:', 'ממשיכים:', 'ועוד צעד:', 'כמעט שם:'];
+  function trSlides() {
+    const q = TR.q, n = q.sol.length, out = [];
+    out.push({ say: 'בוא נפתור את זה ביחד, לאט לאט 🐢<br>קודם כול קוראים טוב: <b>מה שואלים אותנו?</b>', board: 0 });
+    if (TR.diag) out.push({ say: 'בוא נבדוק מה קרה אצלך 🔍<br>' + TR.diag, board: 0 });
+    q.sol.forEach((x, i) => out.push({ say: (i === n - 1 && n > 1 ? 'והצעד האחרון:' : TR_LEAD[Math.min(i, TR_LEAD.length - 1)]) + ' 👇<br>' + x, board: i + 1 }));
+    out.push({ say: 'וזו התשובה! ✅ ראית? כל צעד קטן, וביחד פתרנו את כל התרגיל.', board: n, ans: true });
+    if (TR.tip) out.push({ say: '💡 ועכשיו הכלל הכי חשוב, כדי שבפעם הבאה זה יהיה קל:', board: n, ans: true, tip: true });
+    out.push({ say: 'הבנת? מעולה! 🎓<br>תרגיל דומה יחזור בהמשך — ואני בטוח שהפעם תצליח 💪', board: n, ans: true, tip: !!TR.tip, end: true });
+    return out;
+  }
+  function teachRoom() {
+    if (!TR) return;
+    const q = TR.q, sl = trSlides(), i = Math.max(0, Math.min(TR.i, sl.length - 1)), cur = sl[i];
+    let board = '<div class="tr-q">' + q.text + (q.math ? '<div class="tr-qm">' + q.math + '</div>' : '') + '</div>';
+    if (cur.board) board += '<ol class="tr-steps">' + q.sol.slice(0, cur.board).map((x, k) => '<li class="' + (k === cur.board - 1 && !cur.ans ? 'now' : 'done') + '">' + x + '</li>').join('') + '</ol>';
+    if (cur.ans) board += '<div class="tr-ans">✅ ' + MQ.answerHtml(q) + '</div>';
+    if (cur.tip) board += '<div class="tr-tip">💡 ' + TR.tip + '</div>';
+    const h = '<div class="tr-top"><div class="tr-pi talking">' + mascot(84, cur.end ? 'star' : 'happy', 'hat_teacher') + '</div>' +
+      '<div class="tr-say" key="' + i + '">' + cur.say + '</div></div>' +
+      '<div class="tr-board"><div class="tr-chalk">' + board + '</div><div class="tr-tray"><i></i><i></i></div></div>' +
+      '<div class="tr-dots">' + sl.map((_, k) => '<i class="' + (k <= i ? 'on' : '') + '"></i>').join('') + '</div>' +
+      '<div class="tr-btns">' + (i > 0 ? '<button class="btn ghost" data-a="trBack">→ אחורה</button>' : '') +
+      '<button class="btn ' + (cur.end ? 'ok' : 'gold') + ' grow" data-a="' + (cur.end ? 'trClose' : 'trNext') + '">' + (cur.end ? '👍 הבנתי!' : 'הבנתי, הלאה ←') + '</button></div>';
+    let room = document.getElementById('teachRoom');
+    if (!room) {
+      room = document.createElement('div'); room.id = 'teachRoom'; room.className = 'teach-room'; document.body.appendChild(room);
+    }
+    room.innerHTML = '<div class="tr-card"><button class="tr-x" data-a="trClose" title="סגירה">✕</button><div class="tr-title">🏫 השיעור של פאי המורה</div>' + h + '</div>';
+    if (S().voice !== false) { piBlip('a', false, false); setTimeout(() => piBlip('o', false, false), 110); setTimeout(() => piBlip('e', true, false), 220); }
+    const pi = room.querySelector('.tr-pi'); setTimeout(() => pi && pi.classList.remove('talking'), 900);
+    const nb = room.querySelector('[data-a="trNext"],[data-a="trClose"].ok'); if (nb) nb.focus();
+  }
+
   // Pi "talks" (Pi language chirps) while the steps appear one by one
   function teachTalk() {
     const pi = document.querySelector('#fb .pt-pi'); if (!pi) return;
@@ -3301,10 +3347,26 @@
     } catch (e) { /* broken link — ignore */ }
   }
 
+  /* 🏫 the classroom buttons (see teachRoom) */
+  act.teachRoom = () => { if (!TR) return; TR.i = 0; teachRoom(); };
+  act.trNext = () => { if (TR) { TR.i++; sfx.tap(); teachRoom(); } };
+  act.trBack = () => { if (TR) { TR.i = Math.max(0, TR.i - 1); sfx.tap(); teachRoom(); } };
+  act.trClose = () => { const r = document.getElementById('teachRoom'); if (r) r.remove(); };
+  // keyboard: Enter / ← next, → back, Esc close (only while the classroom is open)
+  document.addEventListener('keydown', (e) => {
+    if (!document.getElementById('teachRoom')) return;
+    if (e.key === 'Escape') act.trClose();
+    else if (e.key === 'ArrowRight') act.trBack();
+    else if (e.key === 'Enter' || e.key === 'ArrowLeft' || e.key === ' ') { const b = document.querySelector('#teachRoom [data-a="trNext"]'); b ? act.trNext() : act.trClose(); }
+    else return;
+    e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
+
   /* ===================== 📣 what's new + invite a friend ===================== */
   // to announce new things: add a line at the top of NEWS and raise NEWS_VER by 1
-  const NEWS_VER = 1;
+  const NEWS_VER = 2;
   const NEWS = [
+    ['🤓', 'פאי המורה!', 'טעית? פאי עם משקפיים וסרגל מסביר לך על הלוח, צעד אחרי צעד'],
     ['🏆', 'ליגה שבועית', 'מתחרים עם ילדים אחרים — רק עם כינוי! פרסים של עד 300💎'],
     ['🎮', 'משחקים חדשים', 'מבוך המספרים, מספרים נופלים ותחנת השברים'],
     ['🐉', 'טיפול בחיית המחמד', 'מאכילים, מלטפים, קונים אביזרים ובוחרים סוג חיה'],
