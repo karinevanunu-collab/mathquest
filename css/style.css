@@ -1049,3 +1049,23 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 @keyframes rulerTap{0%,100%{transform:rotate(0)}50%{transform:rotate(14deg)}}
 @media (prefers-reduced-motion: reduce){.pi-ruler{animation:none!important}}
 .tr-btns .btn{width:auto;flex:none;padding-inline:16px}.tr-btns .btn.grow{flex:1}
+
+/* 👫 friends battle for up to 5 friends */
+.duo-sizes { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin: 12px 0 14px; }
+.duo-size { border: 3px solid var(--line); background: var(--card); color: var(--txt); border-radius: 16px; padding: 12px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; font: inherit; transition: transform .12s, border-color .12s; }
+.duo-size span { font-size: 20px; letter-spacing: -2px; line-height: 1.2; }
+.duo-size b { font-size: 16px; }
+.duo-size:hover, .duo-size:focus-visible { border-color: var(--pri); transform: translateY(-2px); }
+.duo-count { font-weight: 800; font-size: 18px; margin: 4px 0 6px; }
+.duo-people { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 6px 0 10px; }
+.duo-person { background: var(--pri-l); color: var(--pri); border-radius: 999px; padding: 4px 12px; font-weight: 700; font-size: 14px; animation: duoPop .3s ease-out; }
+.duo-person.me { background: #fef3c7; color: #92400e; }
+@keyframes duoPop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+.duo-panels .duo-panel { margin-bottom: 6px; padding: 6px 10px; font-size: 13px; }
+.duo-panels .duo-panel:last-child { margin-bottom: 10px; }
+.duo-rank { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
+.dr-row { display: flex; align-items: center; gap: 10px; border: 3px solid var(--line); border-radius: 14px; padding: 8px 12px; text-align: start; }
+.dr-row.me { border-color: var(--pri); background: var(--pri-l); }
+.dr-row .grow { flex: 1; }
+.dr-place { font-size: 22px; min-width: 28px; text-align: center; font-weight: 800; }
+@media (prefers-reduced-motion: reduce) { .duo-person { animation: none; } .duo-size { transition: none; } }

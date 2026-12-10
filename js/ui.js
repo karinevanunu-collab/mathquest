@@ -2125,10 +2125,11 @@
     keyHandler = (ev) => { if (ev.key === 'Enter') act.home(); };
   }
 
-  /* ===================== 👫 online: play a level together with a friend (room code, peer to peer) ===================== */
-  // PeerJS's free broker only introduces the two devices; the game data then goes directly between them.
-  // Nothing is stored on any server. Only the first names are exchanged between the two friends.
-  const DUO_PREFIX = 'mathquest-ari-duo-', DUO_LEN = 10;
+  /* ===================== 👫 online: play a level together with up to 5 friends (room code, peer to peer) ===================== */
+  // PeerJS's free broker only introduces the devices; the game data then goes directly between them.
+  // The one who opens the room is the "host": every friend connects to the host, and the host passes the news on to everyone.
+  // Nothing is stored on any server. Only first names are exchanged between the friends in the room.
+  const DUO_PREFIX = 'mathquest-ari-duo-', DUO_LEN = 10, DUO_MAX = 5;
   let DUO = null;
   function loadPeerJs() {
     if (window.Peer) return Promise.resolve();
@@ -2138,7 +2139,24 @@
     });
   }
   const myName = () => (S().name || 'שחקן').slice(0, 20);
-  function duoSend(m) { if (DUO && DUO.conn && DUO.conn.open) try { DUO.conn.send(m); } catch (e) { /* ignore */ } }
+  const newPlayer = (id, name) => ({ id, name: String(name || 'חבר').slice(0, 20), ans: [], done: null, lost: false });
+  // everyone in the room but me, in the order they joined
+  const duoOthers = () => (DUO ? DUO.players.filter((p) => p.id !== DUO.me) : []);
+  const duoActive = () => duoOthers().filter((p) => !p.lost);
+  const duoPlayer = (id) => (DUO ? DUO.players.find((p) => p.id === id) : null);
+  const duoHostName = () => { const h = duoPlayer('h'); return h ? h.name : 'החבר'; };
+  // "דנה", "דנה ויואב", "דנה, יואב ומיכל"
+  function duoNames(list) {
+    const n = list.map((p) => esc(p.name));
+    return n.length <= 1 ? (n[0] || '') : n.slice(0, -1).join(', ') + ' ו' + n[n.length - 1];
+  }
+  // a guest talks only to the host; the host talks to all the friends
+  function duoSend(m) {
+    if (!DUO) return;
+    (DUO.host ? DUO.conns.map((x) => x.c) : [DUO.conn]).forEach((c) => duoSendTo(c, m));
+  }
+  function duoSendTo(c, m) { if (c && c.open) try { c.send(m); } catch (e) { /* ignore */ } }
+  function duoReset() { DUO.players.forEach((p) => { p.ans = []; p.done = null; }); DUO.my = { done: null }; DUO.resulted = false; DUO.over = false; }
   function duoScreen(inner) {
     keyHandler = null;
     app.innerHTML = '<div class="screen"><div class="scroll duo-lobby"><div class="duo-card">' + inner + '</div></div></div>';
@@ -2146,105 +2164,170 @@
   // the "⚔️ קרב חברים" tab in the bottom bar
   function duoTabHtml() {
     return '<h2 class="title">⚔️ קרב חברים <span class="rar" style="background:#22c55e;font-size:13px">און־ליין</span></h2>' +
-      '<div class="card duo-card">' + mascot(90, 'wow') + '<p>משחקים עם חבר על אותן ' + DUO_LEN + ' שאלות, כל אחד מהטלפון שלו, ורואים בזמן אמת איך החבר מתקדם! מי שעונה נכון על יותר — מנצח 🏆</p>' +
+      '<div class="card duo-card">' + mascot(90, 'wow') + '<p>משחקים עם <b>עד ' + DUO_MAX + ' חברים</b> על אותן ' + DUO_LEN + ' שאלות, כל אחד מהטלפון שלו, ורואים בזמן אמת איך כולם מתקדמים! מי שעונה נכון על יותר — מנצח 🏆</p>' +
       '<button class="btn" data-a="duoHost">🏠 פתיחת חדר</button><div class="duo-or">או</div>' +
       '<div class="duo-join"><input class="input" id="duoCode" inputmode="numeric" maxlength="4" placeholder="קוד חדר (4 ספרות)" dir="ltr"><button class="btn gold" data-a="duoJoin">הצטרפות</button></div>' +
       '<div class="mini" id="duoMsg" style="min-height:20px;margin-top:8px;font-weight:700"></div></div>' +
-      '<div class="card mini" style="line-height:1.7">💎 3 יהלומים על כל תשובה נכונה · 🏆 +20 למנצח · 🤝 +15 אם ביחד עניתם נכון על 16 ומעלה<br>🔒 שומרים על פרטיות: רק השם הפרטי עובר בין שני החברים, ושום דבר לא נשמר בשרת.</div>';
+      '<div class="card mini" style="line-height:1.7">💎 3 יהלומים על כל תשובה נכונה · 🏆 +20 למקום הראשון · 🤝 +15 לכולם אם בממוצע עניתם נכון על 8 ומעלה<br>🔒 שומרים על פרטיות: רק השם הפרטי עובר בין החברים בחדר, ושום דבר לא נשמר בשרת.</div>';
   }
   function duoLobby() { duoLeave(true); session = null; tab = 'duo'; render(); }
   function duoMsg(t, bad) { const m = document.getElementById('duoMsg'); if (m) { m.textContent = t; m.style.color = bad ? 'var(--bad)' : 'var(--muted)'; } }
-  function duoWire(conn) {
-    DUO.conn = conn;
-    conn.on('data', duoOnData);
-    conn.on('close', () => duoLost());
-    conn.on('error', () => duoLost());
+
+  /* ---------- opening a room: first choose how many friends ---------- */
+  function duoSizeScreen() {
+    duoScreen('<div class="duo-emo">👫</div><h2>עם כמה חברים משחקים?</h2><p class="mini">החדר ייפתח, וכל חבר יצטרף עם הקוד</p><div class="duo-sizes">' +
+      Array.from({ length: DUO_MAX }, (_, i) => i + 1).map((n) => '<button class="duo-size" data-a="duoOpen" data-v="' + n + '"><span>' + '🙂'.repeat(n) + '</span><b>' + (n === 1 ? 'חבר אחד' : n + ' חברים') + '</b></button>').join('') +
+      '</div><button class="btn ghost" data-a="duoLeave">חזרה</button>');
   }
-  function duoHost(tries) {
+  function duoHost(tries, want) {
     tries = tries || 0;
     duoScreen('<div class="duo-emo">⏳</div><h2>פותחים חדר...</h2>');
     loadPeerJs().then(() => {
       const code = String(1000 + Math.floor(Math.random() * 9000));
       const peer = new window.Peer(DUO_PREFIX + code, { debug: 0 });
-      DUO = { host: true, peer, code, conn: null, friend: '', their: { ans: [], done: null }, my: { done: null } };
-      peer.on('open', () => duoWaitScreen());
+      DUO = { host: true, peer, code, want, me: 'h', conns: [], nextId: 1, players: [newPlayer('h', myName())], my: { done: null }, mode: 'race', playing: false };
+      peer.on('open', () => duoRoomScreen());
       peer.on('connection', (c) => {
-        if (DUO.conn) { c.on('open', () => { c.send({ t: 'full' }); setTimeout(() => c.close(), 300); }); return; }
-        duoWire(c);
-        c.on('open', () => c.send({ t: 'hello', name: myName() }));
+        c.on('data', (m) => duoHostData(c, m));
+        c.on('close', () => duoGone(c));
+        c.on('error', () => duoGone(c));
       });
       peer.on('error', (e) => {
-        if (e.type === 'unavailable-id' && tries < 5) { peer.destroy(); DUO = null; duoHost(tries + 1); return; }
+        if (e.type === 'unavailable-id' && tries < 5) { peer.destroy(); DUO = null; duoHost(tries + 1, want); return; }
+        if (DUO && DUO.conns.length && e.type !== 'network' && e.type !== 'server-error') return;   // one friend's trouble — the room goes on
         duoProblem();
       });
     }).catch(duoProblem);
   }
-  function duoWaitScreen() {
-    duoScreen('<div class="duo-emo">🏠</div><h2>החדר פתוח!</h2><p>תגיד לחבר שלך את הקוד:</p><div class="duo-code" dir="ltr">' + DUO.code + '</div>' +
-      '<p class="mini">החבר לוחץ למטה על ⚔️ קרב חברים ← מקליד את הקוד ← הצטרפות</p><div class="duo-wait">מחכים לחבר<span class="dots"></span></div>' +
-      '<button class="btn ghost" data-a="duoLeave">סגירת החדר</button>');
+  const duoFriendsIn = () => DUO.players.filter((p) => p.id !== 'h' && !p.lost).length;
+  // the host's room: the code, who joined, and (once someone is in) the mode and the world
+  function duoRoomScreen(quiet) {
+    if (!DUO || !DUO.host) return;
+    const n = duoFriendsIn(), full = n >= DUO.want;
+    let h = '<div class="duo-emo">🏠</div><h2>החדר פתוח!</h2><p>תגיד לחברים את הקוד:</p><div class="duo-code" dir="ltr">' + DUO.code + '</div>' +
+      '<div class="duo-count">' + n + ' / ' + DUO.want + ' חברים הצטרפו</div>' + duoPeopleHtml();
+    if (!full) h += '<div class="duo-wait">מחכים ל' + (DUO.want - n === 1 ? 'חבר אחד' : (DUO.want - n) + ' חברים') + '<span class="dots"></span></div>' +
+      '<p class="mini">החברים לוחצים למטה על ⚔️ קרב חברים ← מקלידים את הקוד ← הצטרפות</p>';
+    if (n > 0) {
+      h += (full ? '<p><b>כולם כאן! 🎉</b></p>' : '<p class="mini">אפשר להתחיל כבר עכשיו, או לחכות לכולם</p>') +
+        '<p>איך משחקים?</p><div class="duo-modes">' +
+        '<button class="duo-mode ' + (DUO.mode === 'race' ? 'on' : '') + '" data-a="duoMode" data-v="race"><span>⚔️</span><b>מרוץ</b><small>מי עונה נכון על יותר</small></button>' +
+        '<button class="duo-mode ' + (DUO.mode === 'boss' ? 'on' : '') + '" data-a="duoMode" data-v="boss"><span>👹</span><b>בוס ביחד</b><small>כולם נלחמים יחד בבוס ענק</small></button></div>' +
+        '<p>בחר עולם כדי להתחיל:</p><div class="duo-worlds">' +
+        MQ.WORLDS.filter((w) => GM.worldUnlocked(w.id)).map((w) => '<button class="cert-chip" style="--c:' + w.color + '" data-a="duoGo" data-v="' + w.id + '">' + w.emoji + ' ' + esc(w.name) + '</button>').join('') + '</div>';
+    }
+    h += '<button class="btn ghost" data-a="duoLeave">סגירת החדר</button>';
+    duoScreen(h);
+    if (!quiet && n > 0) sfx.win();
   }
+  function duoPeopleHtml() {
+    return '<div class="duo-people">' + DUO.players.filter((p) => !p.lost).map((p) => '<span class="duo-person' + (p.id === DUO.me ? ' me' : '') + '">' + (p.id === 'h' ? '👑 ' : '🙂 ') + esc(p.name) + (p.id === DUO.me ? ' (אני)' : '') + '</span>').join('') + '</div>';
+  }
+  function duoRoster() { return { t: 'roster', want: DUO.want, players: DUO.players.map((p) => ({ id: p.id, name: p.name, lost: p.lost })) }; }
+  // messages that reach the host from one friend
+  function duoHostData(c, m) {
+    if (!DUO || !m || typeof m !== 'object') return;
+    const entry = DUO.conns.find((x) => x.c === c), p = entry && duoPlayer(entry.id);
+    if (m.t === 'hello') {
+      if (entry) return;
+      if (DUO.playing) { duoSendTo(c, { t: 'busy' }); setTimeout(() => c.close(), 300); return; }
+      if (duoFriendsIn() >= DUO.want) { duoSendTo(c, { t: 'full' }); setTimeout(() => c.close(), 300); return; }
+      const id = 'g' + DUO.nextId++;
+      DUO.conns.push({ c, id }); DUO.players.push(newPlayer(id, m.name));
+      duoSendTo(c, { t: 'welcome', you: id });
+      duoSend(duoRoster());
+      return duoRoomScreen();
+    }
+    if (!p) return;
+    if (m.t === 'ans') { p.ans[m.i | 0] = !!m.ok; duoSend({ t: 'ans', from: p.id, i: m.i | 0, ok: !!m.ok }); duoFriendUpdate(); if (DUO.mode === 'boss') duoBossCheck(); return; }
+    if (m.t === 'done') { p.done = { correct: m.correct | 0, secs: m.secs | 0 }; duoSend({ t: 'done', from: p.id, correct: p.done.correct, secs: p.done.secs }); duoFriendUpdate(); return duoMaybeResult(); }
+    if (m.t === 'again') { if (!DUO.playing) act.duoAgain(); return; }
+    if (m.t === 'bye') return duoGone(c);
+  }
+  // a friend left the host's room
+  function duoGone(c) {
+    if (!DUO || !DUO.host) return;
+    const k = DUO.conns.findIndex((x) => x.c === c); if (k < 0) return;
+    const p = duoPlayer(DUO.conns[k].id); DUO.conns.splice(k, 1);
+    if (!DUO.playing && !DUO.resulted && !DUO.over) { DUO.players = DUO.players.filter((x) => x !== p); duoSend(duoRoster()); return duoRoomScreen(true); }
+    p.lost = true; duoSend(duoRoster()); duoLeftNews(p);
+  }
+  function duoLeftNews(p) {
+    if (session && session.kind === 'duo') banner('📡 ' + esc(p.name) + ' התנתק<small>ממשיכים בלעדיו</small>', 't1');
+    duoFriendUpdate();
+    if (DUO.mode === 'boss') duoBossCheck();
+    duoMaybeResult();
+  }
+
+  /* ---------- joining a friend's room ---------- */
   function duoJoin() {
     const code = ((document.getElementById('duoCode') || {}).value || '').replace(/\D/g, '');
     if (code.length !== 4) return duoMsg('צריך קוד של 4 ספרות 🔢', true);
     duoMsg('מתחברים... 🔌');
     loadPeerJs().then(() => {
       const peer = new window.Peer({ debug: 0 });
-      DUO = { host: false, peer, code, conn: null, friend: '', their: { ans: [], done: null }, my: { done: null } };
-      const timer = setTimeout(() => { if (DUO && !DUO.friend) { duoMsg('לא מצאתי חדר עם הקוד הזה 🤔 בדוק את הקוד ונסה שוב', true); duoLeave(true); } }, 9000);
+      DUO = { host: false, peer, code, conn: null, me: null, players: [], my: { done: null }, mode: 'race', playing: false };
+      const timer = setTimeout(() => { if (DUO && !DUO.me) { duoMsg('לא מצאתי חדר עם הקוד הזה 🤔 בדוק את הקוד ונסה שוב', true); duoLeave(true); } }, 9000);
       peer.on('open', () => {
         const c = peer.connect(DUO_PREFIX + code, { reliable: true });
-        duoWire(c);
+        DUO.conn = c;
+        c.on('data', duoGuestData);
+        c.on('close', () => duoLost());
+        c.on('error', () => duoLost());
         c.on('open', () => { clearTimeout(timer); c.send({ t: 'hello', name: myName() }); });
       });
       peer.on('error', (e) => { clearTimeout(timer); if (e.type === 'peer-unavailable') { duoMsg('לא מצאתי חדר עם הקוד הזה 🤔 בדוק את הקוד ונסה שוב', true); duoLeave(true); } else duoProblem(); });
     }).catch(duoProblem);
   }
+  // messages that reach a friend from the host
+  function duoGuestData(m) {
+    if (!DUO || !m || typeof m !== 'object') return;
+    if (m.t === 'full') { duoMsg('החדר הזה כבר מלא 🙈', true); duoLeave(true); return; }
+    if (m.t === 'busy') { duoMsg('בחדר הזה כבר באמצע משחק ⏳ נסה שוב עוד מעט', true); duoLeave(true); return; }
+    if (m.t === 'welcome') { DUO.me = String(m.you); return; }
+    if (m.t === 'roster') {
+      const old = DUO.players, first = !old.length;
+      DUO.want = m.want | 0;
+      DUO.players = (m.players || []).slice(0, DUO_MAX + 1).map((x) => { const was = old.find((o) => o.id === x.id); const p = was || newPlayer(String(x.id), x.name); if (x.lost && !p.lost) { p.lost = true; if (DUO.playing) duoLeftNews(p); } return p; });
+      if (!DUO.playing && !DUO.resulted && !DUO.over) { if (first) sfx.win(); duoGuestWait(); }
+      return;
+    }
+    if (m.t === 'start') return duoStart(m.seed >>> 0, String(m.world), m.mode === 'boss' ? 'boss' : 'race');
+    if (m.t === 'ans') { const p = duoPlayer(m.from); if (!p || p.id === DUO.me) return; p.ans[m.i | 0] = !!m.ok; duoFriendUpdate(); if (DUO.mode === 'boss') duoBossCheck(); return; }
+    if (m.t === 'done') { const p = duoPlayer(m.from); if (!p || p.id === DUO.me) return; p.done = { correct: m.correct | 0, secs: m.secs | 0 }; duoFriendUpdate(); return duoMaybeResult(); }
+    if (m.t === 'again') { duoReset(); DUO.playing = false; DUO.players = DUO.players.filter((p) => !p.lost); session = null; return duoGuestWait(); }
+  }
+  function duoGuestWait() {
+    duoScreen('<div class="duo-emo">🤝</div><h2>התחברת לחדר של ' + esc(duoHostName()) + '!</h2>' + duoPeopleHtml() +
+      '<div class="duo-wait">מחכים ש' + esc(duoHostName()) + ' יבחר שלב<span class="dots"></span></div><button class="btn ghost" data-a="duoLeave">יציאה</button>');
+  }
   function duoProblem() {
     duoLeave(true);
-    duoScreen('<div class="duo-emo">📡</div><h2>אין חיבור</h2><p>צריך אינטרנט כדי לשחק עם חבר. בדוק את החיבור ונסה שוב.</p><button class="btn" data-a="duo">נסה שוב</button><div style="height:8px"></div><button class="btn ghost" data-a="duoLeave">חזרה</button>');
+    duoScreen('<div class="duo-emo">📡</div><h2>אין חיבור</h2><p>צריך אינטרנט כדי לשחק עם חברים. בדוק את החיבור ונסה שוב.</p><button class="btn" data-a="duo">נסה שוב</button><div style="height:8px"></div><button class="btn ghost" data-a="duoLeave">חזרה</button>');
   }
+  // a friend lost the host: the room is gone, but a game in progress can be finished alone
   function duoLost() {
-    if (!DUO) return;
-    const name = DUO.friend || 'החבר';
-    DUO.lost = true;
-    if (session && session.kind === 'duo') { banner('📡 ' + esc(name) + ' התנתק<small>אפשר להמשיך לבד</small>', 't1'); return; }
-    if (DUO.mode === 'boss' && !DUO.over && DUO.world && DUO.lastSession) return duoBossEnd(false);
-    if (DUO.my.done) return duoResult();
+    if (!DUO || DUO.host || DUO.closed) return;
+    DUO.closed = true;
+    const name = duoHostName();
+    duoOthers().forEach((p) => { p.lost = true; });
+    if (session && session.kind === 'duo') { banner('📡 ' + esc(name) + ' סגר את החדר<small>אפשר להמשיך לבד</small>', 't1'); duoFriendUpdate(); return; }
+    if (DUO.mode === 'boss' && DUO.playing && !DUO.over && DUO.lastSession) return duoBossEnd(false);
+    if (DUO.my.done) return duoMaybeResult();
     duoLeave(true);
-    duoScreen('<div class="duo-emo">📡</div><h2>' + esc(name) + ' התנתק</h2><button class="btn" data-a="duo">חדר חדש</button><div style="height:8px"></div><button class="btn ghost" data-a="duoLeave">חזרה</button>');
+    duoScreen('<div class="duo-emo">📡</div><h2>החדר של ' + esc(name) + ' נסגר</h2><button class="btn" data-a="duo">חדר חדש</button><div style="height:8px"></div><button class="btn ghost" data-a="duoLeave">חזרה</button>');
   }
   function duoLeave(quiet) {
-    if (DUO) { try { if (DUO.conn) DUO.conn.close(); } catch (e) { /* ignore */ } try { DUO.peer.destroy(); } catch (e) { /* ignore */ } }
+    if (DUO) {
+      try { if (DUO.host) DUO.conns.forEach((x) => x.c.close()); else if (DUO.conn) DUO.conn.close(); } catch (e) { /* ignore */ }
+      try { DUO.peer.destroy(); } catch (e) { /* ignore */ }
+    }
     DUO = null;
     if (!quiet) { session = null; tab = 'duo'; render(); }
   }
-  function duoOnData(m) {
-    if (!DUO || !m || typeof m !== 'object') return;
-    if (m.t === 'full') { duoMsg('בחדר הזה כבר משחקים שניים 🙈', true); duoLeave(true); return; }
-    if (m.t === 'hello') { DUO.friend = String(m.name || 'חבר').slice(0, 20); return DUO.host ? duoPickScreen() : duoGuestWait(); }
-    if (m.t === 'start') return duoStart(m.seed >>> 0, String(m.world), m.mode === 'boss' ? 'boss' : 'race');
-    if (m.t === 'ans') { DUO.their.ans[m.i | 0] = !!m.ok; duoFriendUpdate(); if (DUO.mode === 'boss') duoBossCheck(); return; }
-    if (m.t === 'done') { DUO.their.done = { correct: m.correct | 0, secs: m.secs | 0 }; duoFriendUpdate(); if (DUO.my.done) duoResult(); return; }
-    if (m.t === 'again') { DUO.their = { ans: [], done: null }; DUO.my = { done: null }; return DUO.host ? duoPickScreen() : duoGuestWait(); }
-  }
-  function duoPickScreen(quiet) {
-    if (!quiet) sfx.win();
-    DUO.mode = DUO.mode || 'race';
-    const worlds = MQ.WORLDS.filter((w) => GM.worldUnlocked(w.id));
-    duoScreen('<div class="duo-emo">🤝</div><h2>' + esc(DUO.friend) + ' הצטרף!</h2>' +
-      '<p>איך משחקים?</p><div class="duo-modes">' +
-      '<button class="duo-mode ' + (DUO.mode === 'race' ? 'on' : '') + '" data-a="duoMode" data-v="race"><span>⚔️</span><b>מרוץ</b><small>מי עונה נכון על יותר</small></button>' +
-      '<button class="duo-mode ' + (DUO.mode === 'boss' ? 'on' : '') + '" data-a="duoMode" data-v="boss"><span>👹</span><b>בוס ביחד</b><small>נלחמים יחד בבוס ענק</small></button></div>' +
-      '<p>בחר עולם:</p><div class="duo-worlds">' +
-      worlds.map((w) => '<button class="cert-chip" style="--c:' + w.color + '" data-a="duoGo" data-v="' + w.id + '">' + w.emoji + ' ' + esc(w.name) + '</button>').join('') + '</div>' +
-      '<button class="btn ghost" data-a="duoLeave">יציאה</button>');
-  }
-  function duoGuestWait() {
-    sfx.win();
-    duoScreen('<div class="duo-emo">🤝</div><h2>התחברת ל' + esc(DUO.friend) + '!</h2><div class="duo-wait">מחכים ש' + esc(DUO.friend) + ' יבחר שלב<span class="dots"></span></div><button class="btn ghost" data-a="duoLeave">יציאה</button>');
-  }
-  // the same seed gives both players exactly the same questions
+
+  /* ---------- playing ---------- */
+  // the same seed gives everyone exactly the same questions
   function duoQuestions(seed, wid, n) {
     const R = MQ.makeRng(seed), sks = GM.skillsOf(wid), out = [];
     for (let i = 0; i < (n || DUO_LEN); i++) out.push(MQ.build(R.pick(sks).id, i < 3 ? 1 : 2, R));
@@ -2252,84 +2335,112 @@
   }
   function duoStart(seed, wid, mode) {
     if (!DUO || !worldOf(wid)) return;
-    DUO.world = wid; DUO.mode = mode || 'race'; DUO.over = false; DUO.lastSession = null; DUO.their = { ans: [], done: null }; DUO.my = { done: null };
+    DUO.world = wid; DUO.mode = mode || 'race'; DUO.playing = true; DUO.lastSession = null; duoReset();
     startSession('duo', { queue: duoQuestions(seed, wid, DUO.mode === 'boss' ? 80 : DUO_LEN) });
-    if (DUO.mode === 'boss') { const [e, n] = GM.BOSSES[wid]; banner(e + ' ' + n + ' הענק הופיע!<small>אתה ו' + esc(DUO.friend) + ' נלחמים ביחד 🤝</small>', 't1'); }
-    else banner('👫 יאללה, ' + esc(DUO.friend) + ' משחק איתך!<small>' + worldOf(wid).emoji + ' ' + esc(worldOf(wid).name) + '</small>', 't1');
+    const who = duoNames(duoActive());
+    if (DUO.mode === 'boss') { const [e, n] = GM.BOSSES[wid]; banner(e + ' ' + n + ' הענק הופיע!<small>אתה ו' + who + ' נלחמים ביחד 🤝</small>', 't1'); }
+    else banner('👫 יאללה! ' + who + ' ' + (duoActive().length > 1 ? 'משחקים' : 'משחק') + ' איתך<small>' + worldOf(wid).emoji + ' ' + esc(worldOf(wid).name) + '</small>', 't1');
   }
-  /* 👹 boss together: every correct answer of either player hits the giant boss, every mistake heals it a little */
-  const COOP_HP = 20, COOP_HEARTS = 3;
+  /* 👹 boss together: every correct answer of any player hits the giant boss, every mistake heals it a little */
+  const COOP_HP_EACH = 10, COOP_HEARTS = 3;
   function coopState() {
     const s = session && session.kind === 'duo' ? session : DUO.lastSession || { correct: 0, answered: 0 };
     const myOk = s.correct, myBad = s.answered - s.correct;
-    const a = DUO.their.ans, thOk = a.filter((x) => x === true).length, thBad = a.filter((x) => x === false).length;
-    const hp = Math.max(0, Math.min(COOP_HP, COOP_HP - myOk - thOk + myBad + thBad));
-    return { hp, myOk, thOk, myHearts: Math.max(0, COOP_HEARTS - myBad), thHearts: Math.max(0, COOP_HEARTS - thBad) };
+    const others = duoOthers().map((p) => { const ok = p.ans.filter((x) => x === true).length, bad = p.ans.filter((x) => x === false).length; return { p, ok, bad, hearts: p.lost ? 0 : Math.max(0, COOP_HEARTS - bad) }; });
+    const HP = COOP_HP_EACH * (1 + others.length);
+    const okAll = myOk + others.reduce((a, o) => a + o.ok, 0), badAll = myBad + others.reduce((a, o) => a + o.bad, 0);
+    return { HP, hp: Math.max(0, Math.min(HP, HP - okAll + badAll)), myOk, myHearts: Math.max(0, COOP_HEARTS - myBad), others };
   }
   function duoBossCheck() {
-    if (!DUO || DUO.mode !== 'boss' || DUO.over) return;
+    if (!DUO || DUO.mode !== 'boss' || DUO.over || !DUO.playing) return;
     const c = coopState();
     if (c.hp <= 0) return duoBossEnd(true);
-    if (c.myHearts <= 0 && c.thHearts <= 0) return duoBossEnd(false);
+    if (c.myHearts <= 0 && c.others.every((o) => o.hearts <= 0)) return duoBossEnd(false);
   }
   function duoBossOut() {
     DUO.lastSession = { correct: session.correct, answered: session.answered };
     session = null;
-    duoScreen('<div class="duo-emo">💔</div><h2>נגמרו לך הלבבות!</h2><p>אבל ' + esc(DUO.friend) + ' עדיין נלחם — תעודד אותו! 📣</p>' + duoPanelHtml() + '<div class="duo-wait">מחכים לסוף הקרב<span class="dots"></span></div>');
+    const still = coopState().others.filter((o) => o.hearts > 0).map((o) => o.p);
+    duoScreen('<div class="duo-emo">💔</div><h2>נגמרו לך הלבבות!</h2><p>אבל ' + duoNames(still) + ' עדיין ' + (still.length > 1 ? 'נלחמים — תעודד אותם' : 'נלחם — תעודד אותו') + '! 📣</p>' + duoPanelHtml() + '<div class="duo-wait">מחכים לסוף הקרב<span class="dots"></span></div>');
   }
   function duoBossEnd(win) {
     DUO.over = true;
-    const c = coopState();
     if (session && session.kind === 'duo') DUO.lastSession = { correct: session.correct, answered: session.answered };
+    const c = coopState();
     session = null; const fb = document.getElementById('fb'); if (fb) fb.remove();
     const [e, n] = GM.BOSSES[DUO.world];
     const gems = c.myOk * 2 + (win ? 40 : 0); S().gems += gems; GM.save();
+    const rows = [{ name: myName(), ok: c.myOk, me: true }].concat(c.others.map((o) => ({ name: o.p.name, ok: o.ok, lost: o.p.lost }))).sort((a, b) => b.ok - a.ok);
     duoScreen((win ? '<div class="boss-defeat"><span class="bd-boss">' + e + '</span><span class="bd-pi">' + mascot(100, 'star') + '</span></div><h2>ניצחתם את ' + n + '! 🤝⚔️</h2>' : '<div class="duo-emo">' + e + '</div><h2>' + n + ' ניצח הפעם 😅</h2><p>בפעם הבאה ביחד תצליחו!</p>') +
-      '<div class="duo-score"><div><b>' + esc(myName()) + '</b><span>⚔️ ' + c.myOk + '</span><small>מכות בבוס</small></div><div><b>' + esc(DUO.friend) + '</b><span>⚔️ ' + c.thOk + '</span><small>מכות בבוס</small></div></div>' +
-      '<div class="reward-line">💎 +' + gems + ' יהלומים' + (win ? ' (כולל 40 על הניצחון!)' : '') + '</div>' +
-      (DUO.lost ? '' : '<button class="btn" data-a="duoAgain">🔁 עוד קרב ביחד</button><div style="height:8px"></div>') + '<button class="btn ghost" data-a="duoLeave">יציאה</button>');
+      '<div class="duo-rank">' + rows.map((r) => '<div class="dr-row' + (r.me ? ' me' : '') + '"><b class="grow">' + esc(r.name) + (r.lost ? ' 📡' : '') + '</b><span>⚔️ ' + r.ok + ' מכות</span></div>').join('') + '</div>' +
+      '<div class="reward-line">💎 +' + gems + ' יהלומים' + (win ? ' (כולל 40 על הניצחון!)' : '') + '</div>' + duoAfterButtons('עוד קרב ביחד'));
+    DUO.playing = false;
     if (win) { sfx.win(); confetti(140); fireworks(4); } else sfx.bad();
+  }
+  function duoAfterButtons(again) {
+    const room = DUO && !DUO.closed && (DUO.host ? DUO.conns.length > 0 : true);
+    return (room ? '<button class="btn" data-a="duoAgain">🔁 ' + again + '</button><div style="height:8px"></div>' : '') + '<button class="btn ghost" data-a="duoLeave">יציאה</button>';
   }
   function duoPanelHtml() {
     if (!DUO) return '';
     if (DUO.mode === 'boss') {
       const c = coopState(), [e, n] = GM.BOSSES[DUO.world] || ['👹', 'הבוס'];
+      const hearts = (k) => '❤️'.repeat(k) + '🤍'.repeat(COOP_HEARTS - k);
       return '<div class="boss-panel coop" id="duoPanel"><span class="bp-e">' + e + '</span><div class="grow"><div class="bp-name">' + n + ' הענק</div>' +
-        '<div class="bp-hp"><i style="width:' + (c.hp / COOP_HP) * 100 + '%"></i><span>❤️ ' + c.hp + '/' + COOP_HP + '</span></div>' +
-        '<div class="bp-me">אני: ' + '❤️'.repeat(c.myHearts) + '🤍'.repeat(COOP_HEARTS - c.myHearts) + ' · ' + esc(DUO.friend) + (DUO.lost ? ' 📡' : '') + ': ' + '❤️'.repeat(c.thHearts) + '🤍'.repeat(COOP_HEARTS - c.thHearts) + '</div></div></div>';
+        '<div class="bp-hp"><i style="width:' + (c.hp / c.HP) * 100 + '%"></i><span>❤️ ' + c.hp + '/' + c.HP + '</span></div>' +
+        '<div class="bp-me">אני: ' + hearts(c.myHearts) + c.others.map((o) => ' · ' + esc(o.p.name) + (o.p.lost ? ' 📡' : '') + ': ' + hearts(o.hearts)).join('') + '</div></div></div>';
     }
-    const a = DUO.their.ans, n = a.filter((x) => x !== undefined).length, good = a.filter(Boolean).length;
-    return '<div class="duo-panel" id="duoPanel"><span class="dp-who">👤 ' + esc(DUO.friend) + (DUO.lost ? ' 📡' : '') + '</span>' +
-      '<span class="dp-dots">' + Array.from({ length: DUO_LEN }, (_, i) => '<i class="' + (a[i] === true ? 'ok' : a[i] === false ? 'no' : '') + '"></i>').join('') + '</span>' +
-      '<span class="dp-n">' + (DUO.their.done ? '🏁' : n + '/' + DUO_LEN) + ' · ✅' + good + '</span></div>';
+    return '<div class="duo-panels" id="duoPanel">' + duoOthers().map((p) => {
+      const a = p.ans, n = a.filter((x) => x !== undefined).length, good = a.filter(Boolean).length;
+      return '<div class="duo-panel"><span class="dp-who">👤 ' + esc(p.name) + (p.lost ? ' 📡' : '') + '</span>' +
+        '<span class="dp-dots">' + Array.from({ length: DUO_LEN }, (_, i) => '<i class="' + (a[i] === true ? 'ok' : a[i] === false ? 'no' : '') + '"></i>').join('') + '</span>' +
+        '<span class="dp-n">' + (p.done ? '🏁' : n + '/' + DUO_LEN) + ' · ✅' + good + '</span></div>';
+    }).join('') + '</div>';
   }
   function duoFriendUpdate() { const p = document.getElementById('duoPanel'); if (p) p.outerHTML = duoPanelHtml(); }
   function duoEnd() {
     const s = session; const secs = Math.round((Date.now() - s.start) / 1000);
     DUO.my.done = { correct: s.correct, secs };
-    duoSend({ t: 'done', correct: s.correct, secs });
+    const me = duoPlayer(DUO.me); if (me) me.done = DUO.my.done;
+    duoSend({ t: 'done', from: DUO.me, correct: s.correct, secs });
     session = null;
-    if (DUO.their.done || DUO.lost) return duoResult();
-    duoScreen('<div class="duo-emo">🏁</div><h2>סיימת! ' + s.correct + '/' + DUO_LEN + '</h2>' + duoPanelHtml() + '<div class="duo-wait">מחכים ש' + esc(DUO.friend) + ' יסיים<span class="dots"></span></div>');
-    const keep = setInterval(() => { if (!DUO || DUO.their.done || !document.querySelector('.duo-lobby')) return clearInterval(keep); duoFriendUpdate(); }, 500);
+    duoWaitEnd();
+    duoMaybeResult();
+  }
+  function duoWaitEnd() {
+    if (!DUO || DUO.resulted) return;
+    const left = duoActive().filter((p) => !p.done);
+    duoScreen('<div class="duo-emo">🏁</div><h2>סיימת! ' + DUO.my.done.correct + '/' + DUO_LEN + '</h2>' + duoPanelHtml() + '<div class="duo-wait">מחכים ש' + duoNames(left) + ' ' + (left.length > 1 ? 'יסיימו' : 'יסיים') + '<span class="dots"></span></div>');
+    const keep = setInterval(() => { if (!DUO || DUO.resulted || !document.querySelector('.duo-lobby')) return clearInterval(keep); duoFriendUpdate(); }, 500);
+  }
+  // the results come once I finished and every friend still in the room finished too
+  function duoMaybeResult() {
+    if (!DUO || DUO.resulted || !DUO.my.done || DUO.mode === 'boss') return;
+    if (duoActive().some((p) => !p.done)) return duoWaitEnd();
+    duoResult();
   }
   function duoResult() {
-    const me = DUO.my.done, them = DUO.their.done, f = esc(DUO.friend);
-    let title, win = false;
-    if (!them) title = 'סיימת! 💪';
-    else if (me.correct !== them.correct) { win = me.correct > them.correct; title = win ? 'ניצחת! 🏆' : f + ' ניצח הפעם! 👏'; }
-    else if (me.secs !== them.secs) { win = me.secs < them.secs; title = 'תיקו בתשובות — ' + (win ? 'ואתה היית מהיר יותר! ⚡' : f + ' היה מהיר יותר ⚡'); }
-    else title = 'תיקו מושלם! 🤝';
-    const team = me.correct + (them ? them.correct : 0);
-    const gems = me.correct * 3 + (win ? 20 : 0) + (them && team >= 16 ? 15 : 0);
+    DUO.resulted = true; DUO.playing = false;
+    const me = DUO.my.done;
+    const rows = [{ name: myName(), d: me, me: true }].concat(duoOthers().filter((p) => p.done).map((p) => ({ name: p.name, d: p.done, lost: p.lost })))
+      .sort((a, b) => b.d.correct - a.d.correct || a.d.secs - b.d.secs);
+    const place = rows.findIndex((r) => r.me) + 1, top = rows[0];
+    const tieTop = rows.length > 1 && rows[1].d.correct === top.d.correct && rows[1].d.secs === top.d.secs;
+    let title;
+    if (rows.length === 1) title = 'סיימת! 💪';
+    else if (tieTop && (place === 1 || (rows[1].me))) title = 'תיקו במקום הראשון! 🤝';
+    else if (place === 1) title = 'ניצחת! 🏆';
+    else title = esc(top.name) + ' ניצח! 👏 הגעת למקום ' + place;
+    const win = rows.length > 1 && place === 1 && !tieTop;
+    const team = rows.reduce((a, r) => a + r.d.correct, 0), teamBonus = rows.length > 1 && team >= 8 * rows.length;
+    const gems = me.correct * 3 + (win ? 20 : 0) + (teamBonus ? 15 : 0);
     S().gems += gems; GM.save();
     const t = (x) => Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0');
+    const medal = ['🥇', '🥈', '🥉'];
     duoScreen('<div class="duo-emo">' + (win ? '🏆' : '🤝') + '</div><h2>' + title + '</h2>' +
-      '<div class="duo-score"><div><b>' + esc(myName()) + '</b><span>✅ ' + me.correct + '/' + DUO_LEN + '</span><small>⏱️ ' + t(me.secs) + '</small></div>' +
-      (them ? '<div><b>' + f + '</b><span>✅ ' + them.correct + '/' + DUO_LEN + '</span><small>⏱️ ' + t(them.secs) + '</small></div>' : '') + '</div>' +
-      (them ? '<div class="reward-line">🤝 ביחד צברתם ' + team + ' תשובות נכונות' + (team >= 16 ? ' — צוות על! +15💎' : '') + '</div>' : '') +
-      '<div class="reward-line">💎 +' + gems + ' יהלומים</div>' +
-      (DUO.lost ? '' : '<button class="btn" data-a="duoAgain">🔁 עוד שלב ביחד</button><div style="height:8px"></div>') + '<button class="btn ghost" data-a="duoLeave">יציאה</button>');
+      '<div class="duo-rank">' + rows.map((r, i) => '<div class="dr-row' + (r.me ? ' me' : '') + '"><span class="dr-place">' + (medal[i] || i + 1) + '</span><b class="grow">' + esc(r.name) + (r.lost ? ' 📡' : '') + '</b><span>✅ ' + r.d.correct + '/' + DUO_LEN + '</span><small>⏱️ ' + t(r.d.secs) + '</small></div>').join('') + '</div>' +
+      (rows.length > 1 ? '<div class="reward-line">🤝 ביחד צברתם ' + team + ' תשובות נכונות' + (teamBonus ? ' — צוות על! +15💎' : '') + '</div>' : '') +
+      '<div class="reward-line">💎 +' + gems + ' יהלומים</div>' + duoAfterButtons('עוד שלב ביחד'));
     sfx.win(); confetti(win ? 120 : 60);
   }
 
@@ -2481,7 +2592,7 @@
     }
     if (s.kind === 'placement') { s.worldAsked++; if (r.ok) s.worldCorrect++; }
     if (s.kind === 'boss') { bossAfterAnswer(r.ok); s.bestHit = Math.max(s.bestHit || 0, s.bossHit); }
-    if (s.kind === 'duo') { duoSend({ t: 'ans', i: s.idx, ok: !!r.ok }); if (DUO && DUO.mode === 'boss') duoFriendUpdate(); }
+    if (s.kind === 'duo') { duoSend({ t: 'ans', from: DUO && DUO.me, i: s.idx, ok: !!r.ok }); if (DUO && DUO.mode === 'boss') duoFriendUpdate(); }
     if (carriesCombo(s)) S().combo = s.combo;
     GM.save();
     // mark choices
@@ -2963,12 +3074,18 @@
     examStart() { examStart(); },
     examPrint() { examPrint(); },
     reportClose() { const r = document.getElementById('cert'); if (r) r.remove(); },
-    duoHost() { duoHost(0); },
+    duoHost() { duoLeave(true); duoSizeScreen(); },
+    duoOpen(v) { duoHost(0, Math.min(DUO_MAX, Math.max(1, +v || 1))); },
     duoJoin() { duoJoin(); },
     duoLeave() { duoSend({ t: 'bye' }); duoLeave(false); },
-    duoGo(v) { if (!DUO || !DUO.conn) return; const seed = (Math.random() * 4294967295) >>> 0, mode = DUO.mode || 'race'; duoSend({ t: 'start', seed, world: v, mode }); duoStart(seed, v, mode); },
-    duoMode(v) { if (!DUO) return; DUO.mode = v === 'boss' ? 'boss' : 'race'; duoPickScreen(true); },
-    duoAgain() { duoSend({ t: 'again' }); DUO.their = { ans: [], done: null }; DUO.my = { done: null }; if (DUO.host) duoPickScreen(); else duoGuestWait(); },
+    duoGo(v) { if (!DUO || !DUO.host || !DUO.conns.length || DUO.playing) return; const seed = (Math.random() * 4294967295) >>> 0, mode = DUO.mode || 'race'; duoSend({ t: 'start', seed, world: v, mode }); duoStart(seed, v, mode); },
+    duoMode(v) { if (!DUO) return; DUO.mode = v === 'boss' ? 'boss' : 'race'; duoRoomScreen(true); },
+    duoAgain() {
+      if (!DUO) return;
+      if (!DUO.host) { duoSend({ t: 'again' }); return; }
+      DUO.players = DUO.players.filter((p) => !p.lost); duoReset(); DUO.playing = false; session = null;
+      duoSend({ t: 'again' }); duoSend(duoRoster()); duoRoomScreen(true);
+    },
     bossLocked(v) { const [e, n] = GM.BOSSES[v]; sheet('<div style="text-align:center"><div style="font-size:70px">' + e + '</div><h3>' + n + ' מחכה לך...</h3><p>כדי להילחם בבוס צריך לסיים את כל הנושאים בעולם הזה (לפחות רמה 1 בכל נושא).</p><button class="btn" data-a="closeSheet">הבנתי! 💪</button></div>', true); },
     bossAgain(v) { startBoss(v); },
     cont() { cont(); },
@@ -3052,7 +3169,7 @@
     if (keyHandler) keyHandler(e);
   });
   // keep streak/quests fresh when returning to the app
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) GM.statsPing(); if (!document.hidden && !session && !L) render(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) GM.statsPing(); if (!document.hidden && !session && !L && !DUO && !document.querySelector('.duo-lobby')) render(); });
 
   /* ===================== 📲 add the game to the phone's home screen ===================== */
   let installEvt = null;
