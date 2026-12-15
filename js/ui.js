@@ -324,6 +324,15 @@
       back: '<path d="M76 22 Q98 34 86 58 Q99 70 84 90" stroke="#f472b6" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M72 20 Q92 32 82 56 Q92 66 80 84" stroke="#60a5fa" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M70 22 Q86 32 78 52" stroke="#facc15" stroke-width="4" fill="none" stroke-linecap="round"/>' + twinkle(4, 16, 10, '#f472b6', '✦', 1.7) + twinkle(6, 70, 8, '#a855f7', '✦', 2.1),
       front: '<path d="M43 22 L50 -12 L57 22 Z" fill="#facc15" stroke="#ca8a04" stroke-width="1.5" stroke-linejoin="round"/><path d="M45 14 L55 10 M46.5 5 L53.5 2" stroke="#ca8a04" stroke-width="1.5"/>' },
     // 🦸 heroes & characters
+    // 📮 the postman: only by inviting 5 friends
+    skin_postman: { body: ['#60a5fa', '#3b82f6', '#1d4ed8'], dark: '#1e3a8a', pi: '#facc15',
+      back: '<path d="M80 30 L83 70" stroke="#92400e" stroke-width="4" stroke-linecap="round"/>' +
+        '<g><rect x="-2" y="6" width="17" height="11" rx="1.5" fill="#fff" stroke="#93c5fd" stroke-width="1"/><path d="M-2 6 L6.5 13 L15 6" stroke="#ef4444" stroke-width="1.4" fill="none"/><animateTransform attributeName="transform" type="translate" values="0 6;3 -4;0 6" dur="2.4s" repeatCount="indefinite"/></g>' +
+        '<g><rect x="86" y="-4" width="14" height="9" rx="1.5" fill="#fff" stroke="#93c5fd" stroke-width="1"/><path d="M86 -4 L93 2 L100 -4" stroke="#ef4444" stroke-width="1.2" fill="none"/><animateTransform attributeName="transform" type="translate" values="0 0;-3 8;0 0" dur="2.9s" repeatCount="indefinite"/></g>',
+      front: '<path d="M24 27 Q24 5 50 5 Q76 5 76 27 Z" fill="#1e40af"/><rect x="24" y="21" width="52" height="6" fill="#facc15"/><path d="M22 27 Q50 34 78 27 L80 32 Q50 41 20 32 Z" fill="#172554"/>' +
+        '<rect x="43" y="9" width="14" height="9" rx="1.2" fill="#fff"/><path d="M43 9 L50 15 L57 9" stroke="#1e40af" stroke-width="1.3" fill="none"/>' +
+        '<rect x="64" y="70" width="30" height="22" rx="5" fill="#b45309" stroke="#78350f" stroke-width="2"/><path d="M64 78 Q79 84 94 78" stroke="#78350f" stroke-width="2" fill="none"/><circle cx="79" cy="82" r="2.2" fill="#facc15"/>' +
+        '<rect x="68" y="62" width="17" height="11" rx="1" fill="#fff" stroke="#cbd5e1" stroke-width="1" transform="rotate(-12 76 67)"/><path d="M68 62 L76.5 68 L85 62" stroke="#ef4444" stroke-width="1.2" fill="none" transform="rotate(-12 76 67)"/>' },
     skin_chef: { body: '#f8fafc', dark: '#94a3b8', pi: '#ef4444',
       front: '<path d="M28 26 L28 12 Q18 4 30 -4 Q36 -14 50 -8 Q64 -14 70 -4 Q82 4 72 12 L72 26 Z" fill="#fff" stroke="#e2e8f0" stroke-width="2"/><rect x="28" y="20" width="44" height="7" fill="#f1f5f9"/>',
       over: '<path d="M36 61 Q43 56 50 61 Q57 56 64 61" stroke="#78350f" stroke-width="4" fill="none" stroke-linecap="round"/>' },
@@ -860,7 +869,7 @@
       h += '<h3>' + title + '</h3>';
       if (kind === 'chest') { h += chestsHtml(); return; }
       if (kind === 'skin') { h += skinCollectionHtml(); return; }
-      if (kind === 'streak') { h += streakSkinsHtml(); return; }
+      if (kind === 'streak') { h += streakSkinsHtml() + '<h3>📮 סקין של חברים</h3>' + inviteSkinHtml(); return; }
       GM.SHOP.filter((x) => x.kind === kind).forEach((x) => { h += item(x); });
     });
     function item(x) {
@@ -929,7 +938,7 @@
   }
   function skinCollectionHtml() {
     const s = S();
-    const list = GM.SKIN_INFO.filter((x) => !x.streak && !x.secret);
+    const list = GM.SKIN_INFO.filter((x) => !x.streak && !x.secret && !x.invite);
     const have = list.filter((x) => s.owned.includes(x.id)).length;
     return '<p class="mini">אספת ' + have + ' מתוך ' + list.length + ' — הסקינים יוצאים מתיבות הפתעה! מה שיש לך מחכה ב🎒 תיק הגב.</p><div class="skin-grid">' +
       list.map((x) => skinCard(x.id, x.n, 'יוצא מתיבה', x.r, s.owned.includes(x.id), false)).join('') + '</div>';
@@ -1002,9 +1011,9 @@
     if (big >= 2) [1046, 1318, 1568, 2093].forEach((f) => osc(a, f, t0 + 0.6, 0.9, 'sine', 0.07));
     if (big >= 3) { noise(a, t0 + 0.55, 0.15, 0.6, 140); noise(a, t0 + 0.8, 0.15, 0.6, 140); }
   }
-  function openChestFlow(id) {
+  function openChestFlow(id, free) {
     const ch = GM.CHESTS.find((c) => c.id === id);
-    const res = GM.openChest(id);
+    const res = GM.openChest(id, null, free);
     if (typeof res === 'string') { sheet('<h3>' + res + '</h3><button class="btn" data-a="closeSheet">אוקיי</button>', true); return; }
     const old = document.getElementById('chestOpen'); if (old) old.remove();
     const prevKey = keyHandler; keyHandler = () => {};
@@ -2785,7 +2794,7 @@
 
   function endSession() {
     const s = session;
-    setTimeout(() => leagueSync(false), 1500);
+    setTimeout(() => { leagueSync(false); refSend(); }, 1500);
     if (s.kind === 'placement') return finishPlacement();
     if (s.kind === 'boss') return bossEnd();
     if (s.kind === 'exam') return examEnd(false);
@@ -3503,17 +3512,105 @@
       '<button class="btn ghost" style="margin-top:8px" data-a="invite">📣 להזמין חבר</button>', true);
   }
   act.news = () => newsSheet();
+  /* ===================== 📮 invite friends → the postman skin + a free legend chest =====================
+     The invite link carries only this device's random league id (no name). A NEW player who arrives with it
+     and plays once writes one empty row: invites/<inviter id>/friends/<their own random id>.
+     The server rules (firestore-rules.txt) allow exactly one row per friend device, and the inviter only counts the rows. */
+  const REF_GOAL = 5;
+  const refOk = (x) => /^[A-Za-z0-9]{20,40}$/.test(x || '');
+  const refN = () => Math.min(REF_GOAL, S().refN || 0);
+  function refLink() { const u = lgState().uid; return SITE_URL + (refOk(u) ? '?ref=' + u : ''); }
+  (function refFromUrl() {
+    const m = /[?&]ref=([A-Za-z0-9]{20,40})(&|$)/.exec(location.search);
+    if (!m) return;
+    if (!S().onboarded && !S().refBy) { S().refBy = m[1]; GM.save(); }
+    history.replaceState(null, '', location.pathname + location.hash);
+  })();
+  // the friend's side: after the first answers, tell the server "I came thanks to this friend" (once)
+  function refSend() {
+    const s = S();
+    if (!s.refBy || s.refSent || !(s.xp > 0) || !leagueOn() || !navigator.onLine) return Promise.resolve();
+    return lgAuth().then((tok) => {
+      const me = lgState().uid;
+      if (!refOk(me) || me === s.refBy) { s.refSent = true; GM.save(); return; }
+      return fetch(lgBase() + '/invites/' + s.refBy + '/friends?documentId=' + me + '&key=' + LEAGUE.key, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: '{"fields":{}}' })
+        .then((r) => { if (r.ok || r.status === 409) { s.refSent = true; GM.save(); } });
+    }).catch(() => {});
+  }
+  // the inviter's side: how many friends joined through my link?
+  function refCount() {
+    const L = lgState();
+    if (!leagueOn() || !navigator.onLine || !refOk(L.uid)) return Promise.resolve();
+    return lgFetch(lgBase() + '/invites/' + L.uid + '/friends?pageSize=50&mask.fieldPaths=x').then((j) => {
+      const n = (j.documents || []).length;
+      if (n !== S().refN) { S().refN = n; GM.save(); refUpdate(); }
+      if (n >= REF_GOAL) refPrize();
+    }).catch(() => {});
+  }
+  function refPrize() {
+    const s = S();
+    if (s.owned.includes('skin_postman')) return;
+    s.owned.push('skin_postman'); s.refChest = true; GM.save(); refUpdate();
+    // the gift waits in the shop / on the home card — unless only the invite window is open
+    if (session || (document.getElementById('ovl') && !document.querySelector('.inv-goal, #invPrep'))) return;
+    sfx.win(); confetti(160); fireworks(5); themeRush(24, 'down', ['✉️', '📮', '✨']);
+    sheet('<div style="text-align:center">' + mascot(130, 'star', 'hat_none', 'skin_postman') + '<h3 style="margin:4px 0">5 חברים הצטרפו בזכותך! 🎉</h3>' + rarityTag('invite', 'skin_postman') +
+      '<p>קיבלת את <b>פאי הדוור</b> 📮 — סקין שאי אפשר לקנות!<br>ועוד מתנה: <b>תיבת אגדה</b> בחינם 🎁</p>' +
+      '<button class="btn gold" data-a="refChest">🎁 לפתוח את תיבת האגדה</button></div>', true);
+  }
+  act.refChest = () => {
+    closeSheet();
+    if (!S().refChest) return;
+    S().refChest = false; GM.save();
+    openChestFlow('chest_legend', true);
+  };
+  // refresh the cards in place when the number changes
+  function refUpdate() {
+    const c = document.getElementById('inviteCard'); if (c) c.outerHTML = inviteCardHtml();
+    const k = document.getElementById('inviteSkin'); if (k) k.outerHTML = inviteSkinHtml();
+    const g = document.querySelector('.inv-goal'); if (g && !S().owned.includes('skin_postman')) inviteSheet();
+  }
+  function inviteSkinHtml() {
+    const s = S(), owned = s.owned.includes('skin_postman'), n = refN();
+    return '<div class="shop-item streak-skin invite-skin ' + (owned ? 'got' : '') + '" id="inviteSkin">' + mascot(60, 'happy', owned ? undefined : 'hat_none', 'skin_postman') +
+      '<div class="grow"><b>פאי הדוור</b> ' + rarityTag('invite', 'skin_postman') +
+      '<div class="mini">אי אפשר לקנות אותו! מקבלים רק כש-' + REF_GOAL + ' חברים מצטרפים למשחק דרך הקישור שלך — ועוד 🎁 תיבת אגדה במתנה.</div>' +
+      (owned ? '<div class="mini" style="color:var(--ok-d);font-weight:800">✅ הושג!</div>' : '<div class="mini">📮 ' + n + '/' + REF_GOAL + ' חברים הצטרפו</div><div class="bar" style="height:10px;margin-top:4px"><i style="width:' + (n / REF_GOAL) * 100 + '%"></i></div>') + '</div>' +
+      (s.refChest ? '<button class="btn small gold" data-a="refChest">🎁 לפתוח</button>' : owned ? '<button class="in-bag" data-a="tab" data-v="bag">✔ בתיק</button>' : '<button class="btn small gold" data-a="invite">📣 להזמין</button>') + '</div>';
+  }
   function inviteCardHtml() {
-    return '<div class="card row invite-card"><span class="big-emoji">📣</span><div class="grow"><b>הזמן חבר!</b><div class="mini">שלח לחבר את המשחק ותתחרו בליגה</div></div><button class="btn small gold" data-a="invite">לשלוח</button></div>';
+    const s = S(), owned = s.owned.includes('skin_postman'), n = refN();
+    const pic = owned ? '<span class="big-emoji">📣</span>' : '<span class="inv-pi">' + mascot(52, 'wink', 'hat_none', 'skin_postman') + '</span>';
+    const txt = s.refChest ? '<b>מחכה לך מתנה! 🎁</b><div class="mini">תיבת אגדה בחינם על 5 החברים שהזמנת</div>'
+      : owned ? '<b>הזמן חבר!</b><div class="mini">שלח לחבר את המשחק ותתחרו בליגה</div>'
+      : '<b>📮 ' + n + '/' + REF_GOAL + ' חברים הצטרפו</b><div class="mini">עוד ' + (REF_GOAL - n) + ' — ותקבל את פאי הדוור + תיבת אגדה!</div>';
+    return '<div class="card row invite-card" id="inviteCard">' + pic + '<div class="grow">' + txt + '</div>' +
+      (s.refChest ? '<button class="btn small gold" data-a="refChest">לפתוח</button>' : '<button class="btn small gold" data-a="invite">לשלוח</button>') + '</div>';
   }
   const INVITE_TXT = 'בוא לשחק איתי במתמטיקוויסט! 🧮🚀 משחק מתמטיקה בעברית מכיתה א׳ עד י״ב, עם ליגה, חיית מחמד ומשחקים. בחינם:';
-  act.invite = () => {
-    if (navigator.share) { navigator.share({ title: 'מתמטיקוויסט', text: INVITE_TXT, url: SITE_URL }).catch(() => {}); return; }
-    sheet('<div style="text-align:center"><div style="font-size:50px">📣</div><h3 style="margin:2px 0">הזמן חבר</h3><p class="mini">שולחים את הקישור לחבר, והוא יכול להתחיל לשחק מיד.</p>' +
-      '<input class="input" id="qmUrl" dir="ltr" readonly value="' + SITE_URL + '">' +
-      '<div class="grid2" style="margin-top:8px"><a class="btn gold" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(INVITE_TXT + ' ' + SITE_URL) + '">💬 וואטסאפ</a><button class="btn" data-a="qmCopy">📋 להעתיק</button></div>' +
+  function inviteSheet() {
+    const url = refLink(), owned = S().owned.includes('skin_postman'), n = refN();
+    sheet('<div style="text-align:center"><div style="font-size:50px">📣</div><h3 style="margin:2px 0">הזמן חברים</h3>' +
+      (owned ? '<p class="mini">שולחים את הקישור לחבר, והוא יכול להתחיל לשחק מיד.</p>'
+        : '<div class="inv-goal">' + mascot(70, 'happy', 'hat_none', 'skin_postman') + '<div><b>פאי הדוור + 🎁 תיבת אגדה</b><div class="mini">כש-' + REF_GOAL + ' חברים מתחילים לשחק דרך הקישור שלך</div><div class="bar" style="height:10px;margin-top:6px"><i style="width:' + (n / REF_GOAL) * 100 + '%"></i></div><div class="mini" style="font-weight:800">' + n + '/' + REF_GOAL + ' חברים</div></div></div>') +
+      '<input class="input" id="qmUrl" dir="ltr" readonly value="' + url + '">' +
+      (navigator.share ? '<button class="btn gold" style="margin-top:8px" data-a="inviteShare">📤 לשתף</button>' : '') +
+      '<div class="grid2" style="margin-top:8px"><a class="btn ' + (navigator.share ? '' : 'gold') + '" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(INVITE_TXT + ' ' + url) + '">💬 וואטסאפ</a><button class="btn" data-a="qmCopy">📋 להעתיק</button></div>' +
+      (owned ? '' : '<p class="mini" style="margin-top:8px">חבר נספר כשהוא נכנס בפעם הראשונה דרך הקישור שלך ועונה על שאלה 😉 (זה עובד רק עם אינטרנט)</p>') +
       '<button class="btn ghost" style="margin-top:8px" data-a="closeSheet">סגירה</button></div>', true);
+  }
+  act.invite = () => {
+    if (refOk(lgState().uid) || !leagueOn() || !navigator.onLine) { inviteSheet(); refCount(); return; }
+    sheet('<div style="text-align:center" id="invPrep"><div style="font-size:50px">⏳</div><h3>מכין לך קישור אישי...</h3></div>', true);
+    lgAuth().then(() => refCount()).catch(() => {}).then(() => { if (document.getElementById('invPrep')) inviteSheet(); });
   };
+  act.inviteShare = () => { if (navigator.share) navigator.share({ title: 'מתמטיקוויסט', text: INVITE_TXT, url: refLink() }).catch(() => {}); };
+  // a few seconds after start: send my "thanks to" row if needed, and check how many friends I brought
+  setTimeout(() => {
+    if (!S().onboarded || !leagueOn() || !navigator.onLine) return;
+    refSend();
+    if (refOk(lgState().uid)) refCount();
+  }, 5000);
   /* ===================== 🔔 notifications (Firebase Cloud Messaging) =====================
      Only after the player taps the button and the phone asks "allow?". Nothing personal is sent —
      the phone gets a random address that only lets us send it a notification. */

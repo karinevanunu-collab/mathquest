@@ -204,7 +204,8 @@
     creator: { n: 'יוצר', c: 'linear-gradient(90deg,#16a34a,#0ea5e9,#a855f7)' },
     family: { n: 'משפחת היוצר', c: 'linear-gradient(90deg,#ef4444,#f59e0b,#2563eb)' },
     event: { n: 'אירוע חורף', c: 'linear-gradient(90deg,#38bdf8,#6366f1)' },
-    event_purim: { n: 'אירוע פורים', c: 'linear-gradient(90deg,#ec4899,#f59e0b)' }   // skins with event:'purim'
+    event_purim: { n: 'אירוע פורים', c: 'linear-gradient(90deg,#ec4899,#f59e0b)' },   // skins with event:'purim'
+    invite: { n: 'מזמין חברים', c: 'linear-gradient(90deg,#2563eb,#f59e0b)' }        // only by inviting friends
   };
   /* secret skins: never in chests, never shown to anyone who doesn't own them.
      Only a hash of the code is kept here (FNV-1a of the code in capitals, no spaces). */
@@ -273,6 +274,8 @@
     { id: 'skin_galaxy', n: 'פאי גלקסיה', d: 'חלל עם כוכבים מנצנצים 🌌', r: 'mythic', streak: 50 },
     { id: 'skin_rainbow', n: 'פאי קשת', d: 'צבעי הקשת מסתובבים 🌈', r: 'mythic', streak: 75 },
     { id: 'skin_gold', n: 'פאי זהב', d: 'זהב טהור עם ברק — הכי נדיר! ✨', r: 'mythic', streak: 100 },
+    // 📮 invite-only: when 5 friends joined the game through your link (never in chests)
+    { id: 'skin_postman', n: 'פאי הדוור', d: 'כובע דוור, תיק מכתבים ומעטפות מעופפות 📮', r: 'invite', invite: 5 },
     // secret: only with the creator's code (see SECRET_CODES)
     { id: 'skin_creator', n: 'פאי היוצר', d: 'המתכנת שבנה את המשחק 💻', r: 'creator', secret: true },
     { id: 'skin_hero', n: 'פאי גיבור-על', d: 'האחים של היוצר 🦸', r: 'family', secret: true },
@@ -495,13 +498,13 @@
     return Object.keys(obj).filter((k) => obj[k] > 0).pop();
   }
   /* open a chest: returns {kind:'gems', gems} or {kind:'skin', skin, rarity, dup, gems} — or an error string */
-  function openChest(id, rand) {
+  function openChest(id, rand, free) {
     rand = rand || Math.random;
     const ch = CHESTS.find((c) => c.id === id);
     if (!ch) return 'אין תיבה כזאת';
     if (ch.event) { const ev = seasonEvent(); if (!ev || ev.id !== ch.event) return 'האירוע הסתיים 😢 התיבה תחזור ' + (ch.event === 'purim' ? 'בפורים הבא' : 'בחורף הבא'); }
-    if (S.gems < ch.price) return 'אין מספיק יהלומים';
-    S.gems -= ch.price;
+    if (!free && S.gems < ch.price) return 'אין מספיק יהלומים';
+    if (!free) S.gems -= ch.price;
     S.stats.chestsOpened = (S.stats.chestsOpened || 0) + 1;
     let res;
     if (rand() < ch.gems) {
@@ -509,7 +512,7 @@
       S.gems += g; res = { kind: 'gems', gems: g };
     } else {
       const rarity = pickWeighted(ch.odds, rand());
-      const pool = ch.event ? SKIN_INFO.filter((x) => x.event === ch.event) : SKIN_INFO.filter((x) => x.r === rarity && !x.streak && !x.secret);
+      const pool = ch.event ? SKIN_INFO.filter((x) => x.event === ch.event) : SKIN_INFO.filter((x) => x.r === rarity && !x.streak && !x.secret && !x.invite);
       const sk = pool[Math.floor(rand() * pool.length)];
       if (S.owned.includes(sk.id)) { const g = Math.round(sk.value / 2); S.gems += g; res = { kind: 'skin', skin: sk.id, rarity, dup: true, gems: g }; }
       else { S.owned.push(sk.id); res = { kind: 'skin', skin: sk.id, rarity, dup: false, gems: 0 }; }

@@ -1069,3 +1069,9 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .dr-row .grow { flex: 1; }
 .dr-place { font-size: 22px; min-width: 28px; text-align: center; font-weight: 800; }
 @media (prefers-reduced-motion: reduce) { .duo-person { animation: none; } .duo-size { transition: none; } }
+
+/* 📮 invite friends → postman skin */
+.invite-card .inv-pi { flex: none; display: flex; }
+.inv-goal { display: flex; align-items: center; gap: 10px; text-align: start; background: linear-gradient(135deg, #dbeafe, #fef3c7); border-radius: 16px; padding: 10px 12px; margin: 8px 0 10px; color: #1e293b; }
+.inv-goal > div:last-child { flex: 1; }
+.invite-skin { background: linear-gradient(135deg, rgba(37,99,235,.08), rgba(245,158,11,.10)); }
