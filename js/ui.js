@@ -757,6 +757,10 @@
     let h = '<div class="hero">' + mascot(74, 'happy') + '<div class="bubble">' + greet +
       '<div class="goal"><div class="row mini"><span class="grow">יעד יומי</span><span>' + Math.min(tx, goal) + ' / ' + goal + ' XP' + (tx >= goal ? ' ✅' : '') + '</span></div>' +
       '<div class="bar"><i style="width:' + Math.min(100, (tx / goal) * 100) + '%"></i></div></div></div></div>';
+    // 🔑 a gift / secret code can be typed right here on the home screen (same box as in the profile)
+    h += '<div class="card home-code"><div class="row"><span class="big-emoji">🔑</span><div class="grow"><b>יש לך קוד?</b><div class="mini">קוד מתנה או קוד סודי — כותבים כאן</div></div></div>' +
+      '<div class="row" style="margin-top:8px"><input class="input grow" id="sc" maxlength="30" dir="auto" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="כתבו כאן את הקוד"><button class="btn small gold" data-a="secretOk">פתיחה</button></div>' +
+      '<div class="mini" id="scMsg" style="min-height:0;margin-top:6px;color:var(--bad);font-weight:700"></div></div>';
     h += installCardHtml() + qodCardHtml() + petCardHtml() + inviteCardHtml();
     if (!s.placementDone) h += '<div class="card row"><span class="big-emoji">📝</span><div class="grow"><b>מבחן מיקום</b><div class="mini">דלג ישר לרמה שלך</div></div><button class="btn small" data-a="startPlacement">התחל</button></div>';
     const curId = GM.currentSkill();
