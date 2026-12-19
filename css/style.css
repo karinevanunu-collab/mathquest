@@ -1075,3 +1075,16 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .inv-goal { display: flex; align-items: center; gap: 10px; text-align: start; background: linear-gradient(135deg, #dbeafe, #fef3c7); border-radius: 16px; padding: 10px 12px; margin: 8px 0 10px; color: #1e293b; }
 .inv-goal > div:last-child { flex: 1; }
 .invite-skin { background: linear-gradient(135deg, rgba(37,99,235,.08), rgba(245,158,11,.10)); }
+
+/* 📖 learn from zero */
+.tr-topic{display:inline-block;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);border-radius:999px;padding:0 14px;font-weight:800;font-size:18px;margin-bottom:8px}
+.tr-what{font-size:18px;line-height:1.9;animation:trPop .4s ease}
+.tr-words{margin:0;display:flex;flex-direction:column;gap:6px}
+.tr-words>div{display:flex;gap:10px;align-items:baseline;border-bottom:1px dashed rgba(255,255,255,.25);padding-bottom:4px;animation:trPop .4s ease}
+.tr-words dt{font-weight:800;color:#fde047;min-width:80px}
+.tr-words dd{margin:0}
+.tr-board.zero .tr-chalk b{color:#fde047}
+.tr-dots i.z{background:rgba(37,99,235,.25)}
+.tr-dots i.z.on{background:#2563eb}
+.tr-skip{margin-top:8px;font-size:14px;padding:8px}
+@media (prefers-reduced-motion: reduce){.tr-what,.tr-words>div{animation:none}}

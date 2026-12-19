@@ -800,6 +800,7 @@
       if (!gold) body += '<div class="bar purple" style="margin-bottom:12px"><i style="width:' + (st.lvl === 0 ? 0 : (st.prog / GM.LESSONS_PER_LVL) * 100) + '%"></i></div>';
       body += '<div class="grid2" style="margin-bottom:16px"><div class="stat"><span class="e">🎯</span><div><b>' + acc + '</b><small>דיוק</small></div></div><div class="stat"><span class="e">📊</span><div><b>' + ['קל', 'קל', 'בינוני', 'בינוני', 'קשה', 'קשה'][st.lvl] + '</b><small>רמת קושי</small></div></div></div>';
       body += '<button class="btn" style="background:' + w.color + ';box-shadow:0 4px 0 ' + w.dark + '" data-a="startLesson" data-v="' + id + '">' + (gold ? '🏆 תרגול זהב' : st.lvl === 0 ? '▶ התחל שיעור' : '▶ שיעור לרמה ' + (st.lvl + 1)) + '</button>';
+      if (MQ.learnOf && MQ.learnOf(id)) body += '<button class="btn ghost" style="margin-top:8px" data-a="learn" data-v="' + id + '">📖 שיעור מאפס עם פאי המורה</button>';
     }
     sheet(body);
   }
@@ -1117,7 +1118,8 @@
   }
   const carriesCombo = (s) => s.kind === 'lesson' || s.kind === 'review';
 
-  function startLesson(id) {
+  function startLesson(id, skipLearn) {
+    if (!skipLearn && needsLearn(id)) return learnRoom(id);   // 📖 a new topic starts with a lesson from zero
     closeSheet();
     const st = GM.sk(id);
     // difficulty follows the level being worked towards; first 2 questions are a warm-up one step easier
@@ -2679,10 +2681,10 @@
     const diag = diagnose(q, s);
     const tips = (MQ.TIPS && MQ.TIPS[q.skill]) || [];
     const tip = tips.length ? rng.pick(tips) : '';
-    TR = { q, diag, tip, i: 0 };
+    TR = { q, diag, tip, i: 0, learn: MQ.learnOf ? MQ.learnOf(q.skill) : null, sk: MQ.skillById[q.skill] };
     return '<div class="pi-teach"><div class="pt-pi talking">' + mascot(64, 'happy', 'hat_teacher') + '</div>' +
       '<div class="pt-bubble"><div class="pt-hi">' + rng.pick(TEACH_HI) + '</div>' +
-      '<button class="btn gold tr-open" data-a="teachRoom">🤓 פאי המורה: תסביר לי לאט, צעד אחרי צעד</button>' +
+      '<button class="btn gold tr-open" data-a="teachRoom">🤓 פאי המורה: תסביר לי מאפס, צעד אחרי צעד</button>' +
       (diag ? '<div class="pt-box pt-diag"><b>🔍 מה קרה?</b><div>' + diag + '</div></div>' : '') +
       '<div class="pt-box pt-ans"><b>✅ התשובה הנכונה:</b> ' + MQ.answerHtml(q) + '</div>' +
       '<div class="pt-box pt-steps"><b>👣 צעד אחרי צעד:</b><ol>' + q.sol.map((x, i) => '<li style="--i:' + i + '">' + x + '</li>').join('') + '</ol></div>' +
@@ -2692,37 +2694,76 @@
   /* 🏫 the classroom: Pi the teacher explains on a chalkboard, one step at a time, and waits for "got it" */
   let TR = null;
   const TR_LEAD = ['קודם כול:', 'עכשיו הצעד הבא:', 'שים לב, עכשיו:', 'ממשיכים:', 'ועוד צעד:', 'כמעט שם:'];
+  // the board for a worked exercise: the question, the steps shown so far (the last one is "now"), the answer, the rule
+  function trBoard(qh, steps, k, ans, tip, mark) {
+    let b = '<div class="tr-q">' + qh + '</div>';
+    if (k) b += '<ol class="tr-steps">' + steps.slice(0, k).map((x, j) => '<li class="' + (j === k - 1 && mark ? 'now' : 'done') + '">' + x + '</li>').join('') + '</ol>';
+    if (ans) b += '<div class="tr-ans">✅ ' + ans + '</div>';
+    if (tip) b += '<div class="tr-tip">💡 ' + tip + '</div>';
+    return b;
+  }
+  // 📖 the "from zero" part: what is it at all, words to know, one easy example step by step, the rule
+  function learnSlides(L, sk, fix) {
+    const out = [], e = L.ex, n = e.steps.length;
+    const title = '<div class="tr-topic">' + sk.icon + ' ' + esc(sk.name) + '</div>';
+    out.push({ zero: 1, say: fix ? 'בוא נתחיל ממש מההתחלה, כדי שזה יהיה ברור 🌱<br>מה זה בכלל <b>' + esc(sk.name) + '</b>?' : 'היום נלמד נושא חדש! 🎒<br>נתחיל ממש מאפס — לא צריך לדעת כלום מראש 😊', board: title + '<div class="tr-what">' + L.what + '</div>' });
+    if (L.words.length) out.push({ zero: 1, say: 'כמה מילים שכדאי להכיר 📝', board: title + '<dl class="tr-words">' + L.words.map(([a, b]) => '<div><dt>' + a + '</dt><dd>' + b + '</dd></div>').join('') + '</dl>' });
+    out.push({ zero: 1, say: 'עכשיו נראה <b>דוגמה קלה</b> 👀<br>קודם קוראים את השאלה:', board: trBoard(e.q, e.steps, 0) });
+    e.steps.forEach((x, k) => out.push({ zero: 1, say: (k === 0 ? 'צעד ראשון 👇' : k === n - 1 && n > 1 ? 'והצעד האחרון 👇' : 'צעד ' + (k + 1) + ' 👇'), board: trBoard(e.q, e.steps, k + 1, '', '', true) }));
+    out.push({ zero: 1, say: 'וזה הפתרון! ✅ ראית? כל צעד קטן וקל.', board: trBoard(e.q, e.steps, n, e.a) });
+    if (L.rule) out.push({ zero: 1, say: '💡 ועכשיו הכלל הכי חשוב לזכור:', board: trBoard(e.q, e.steps, n, e.a, L.rule) });
+    return out;
+  }
   function trSlides() {
+    if (TR.mode === 'learn') {
+      const out = learnSlides(TR.learn, TR.sk, false);
+      out.push({ say: 'זהו, למדת את הבסיס! 🎓<br>עכשיו תורך לתרגל. אם תטעה — אני כאן להסביר שוב 💪', board: out[out.length - 1].board, end: true, start: true });
+      return out;
+    }
     const q = TR.q, n = q.sol.length, out = [];
-    out.push({ say: 'בוא נפתור את זה ביחד, לאט לאט 🐢<br>קודם כול קוראים טוב: <b>מה שואלים אותנו?</b>', board: 0 });
-    if (TR.diag) out.push({ say: 'בוא נבדוק מה קרה אצלך 🔍<br>' + TR.diag, board: 0 });
-    q.sol.forEach((x, i) => out.push({ say: (i === n - 1 && n > 1 ? 'והצעד האחרון:' : TR_LEAD[Math.min(i, TR_LEAD.length - 1)]) + ' 👇<br>' + x, board: i + 1 }));
-    out.push({ say: 'וזו התשובה! ✅ ראית? כל צעד קטן, וביחד פתרנו את כל התרגיל.', board: n, ans: true });
-    if (TR.tip) out.push({ say: '💡 ועכשיו הכלל הכי חשוב, כדי שבפעם הבאה זה יהיה קל:', board: n, ans: true, tip: true });
-    out.push({ say: 'הבנת? מעולה! 🎓<br>תרגיל דומה יחזור בהמשך — ואני בטוח שהפעם תצליח 💪', board: n, ans: true, tip: !!TR.tip, end: true });
+    const qh = q.text + (q.math ? '<div class="tr-qm">' + q.math + '</div>' : '');
+    if (TR.learn) {
+      out.push.apply(out, learnSlides(TR.learn, TR.sk, true));
+      out.push({ say: 'עכשיו, כשאתה מכיר את הבסיס — בוא נחזור <b>לתרגיל שלך</b> 🎯', board: trBoard(qh, q.sol, 0), back: 1 });
+    } else out.push({ say: 'בוא נפתור את זה ביחד, לאט לאט 🐢<br>קודם כול קוראים טוב: <b>מה שואלים אותנו?</b>', board: trBoard(qh, q.sol, 0), back: 1 });
+    if (TR.diag) out.push({ say: 'בוא נבדוק מה קרה אצלך 🔍<br>' + TR.diag, board: trBoard(qh, q.sol, 0) });
+    q.sol.forEach((x, i) => out.push({ say: (i === n - 1 && n > 1 ? 'והצעד האחרון:' : TR_LEAD[Math.min(i, TR_LEAD.length - 1)]) + ' 👇<br>' + x, board: trBoard(qh, q.sol, i + 1, '', '', true) }));
+    out.push({ say: 'וזו התשובה! ✅ ראית? כל צעד קטן, וביחד פתרנו את כל התרגיל.', board: trBoard(qh, q.sol, n, MQ.answerHtml(q)) });
+    if (TR.tip) out.push({ say: '💡 ועכשיו הכלל הכי חשוב, כדי שבפעם הבאה זה יהיה קל:', board: trBoard(qh, q.sol, n, MQ.answerHtml(q), TR.tip) });
+    out.push({ say: 'הבנת? מעולה! 🎓<br>תרגיל דומה יחזור בהמשך — ואני בטוח שהפעם תצליח 💪', board: trBoard(qh, q.sol, n, MQ.answerHtml(q), TR.tip), end: true });
     return out;
   }
   function teachRoom() {
     if (!TR) return;
-    const q = TR.q, sl = trSlides(), i = Math.max(0, Math.min(TR.i, sl.length - 1)), cur = sl[i];
-    let board = '<div class="tr-q">' + q.text + (q.math ? '<div class="tr-qm">' + q.math + '</div>' : '') + '</div>';
-    if (cur.board) board += '<ol class="tr-steps">' + q.sol.slice(0, cur.board).map((x, k) => '<li class="' + (k === cur.board - 1 && !cur.ans ? 'now' : 'done') + '">' + x + '</li>').join('') + '</ol>';
-    if (cur.ans) board += '<div class="tr-ans">✅ ' + MQ.answerHtml(q) + '</div>';
-    if (cur.tip) board += '<div class="tr-tip">💡 ' + TR.tip + '</div>';
+    const sl = trSlides(), i = Math.max(0, Math.min(TR.i, sl.length - 1)), cur = sl[i];
+    TR.i = i;
+    const skip = cur.zero && TR.mode !== 'learn' ? '<button class="btn ghost tr-skip" data-a="trSkip">⏭ ישר לתרגיל שלי</button>' : '';
+    const endBtn = cur.start ? '<button class="btn ok grow" data-a="trStart">▶ יאללה, לתרגל!</button>' : '<button class="btn ok grow" data-a="trClose">👍 הבנתי!</button>';
     const h = '<div class="tr-top"><div class="tr-pi talking">' + mascot(84, cur.end ? 'star' : 'happy', 'hat_teacher') + '</div>' +
       '<div class="tr-say" key="' + i + '">' + cur.say + '</div></div>' +
-      '<div class="tr-board"><div class="tr-chalk">' + board + '</div><div class="tr-tray"><i></i><i></i></div></div>' +
-      '<div class="tr-dots">' + sl.map((_, k) => '<i class="' + (k <= i ? 'on' : '') + '"></i>').join('') + '</div>' +
+      '<div class="tr-board' + (cur.zero ? ' zero' : '') + '"><div class="tr-chalk">' + cur.board + '</div><div class="tr-tray"><i></i><i></i></div></div>' +
+      '<div class="tr-dots">' + sl.map((x, k) => '<i class="' + (k <= i ? 'on' : '') + (x.zero ? ' z' : '') + '"></i>').join('') + '</div>' +
       '<div class="tr-btns">' + (i > 0 ? '<button class="btn ghost" data-a="trBack">→ אחורה</button>' : '') +
-      '<button class="btn ' + (cur.end ? 'ok' : 'gold') + ' grow" data-a="' + (cur.end ? 'trClose' : 'trNext') + '">' + (cur.end ? '👍 הבנתי!' : 'הבנתי, הלאה ←') + '</button></div>';
+      (cur.end ? endBtn : '<button class="btn gold grow" data-a="trNext">הבנתי, הלאה ←</button>') + '</div>' + skip;
     let room = document.getElementById('teachRoom');
     if (!room) {
       room = document.createElement('div'); room.id = 'teachRoom'; room.className = 'teach-room'; document.body.appendChild(room);
     }
-    room.innerHTML = '<div class="tr-card"><button class="tr-x" data-a="trClose" title="סגירה">✕</button><div class="tr-title">🏫 השיעור של פאי המורה</div>' + h + '</div>';
+    room.innerHTML = '<div class="tr-card"><button class="tr-x" data-a="trClose" title="סגירה">✕</button><div class="tr-title">' + (TR.mode === 'learn' ? '📖 שיעור מאפס עם פאי המורה' : '🏫 השיעור של פאי המורה') + '</div>' + h + '</div>';
     if (S().voice !== false) { piBlip('a', false, false); setTimeout(() => piBlip('o', false, false), 110); setTimeout(() => piBlip('e', true, false), 220); }
     const pi = room.querySelector('.tr-pi'); setTimeout(() => pi && pi.classList.remove('talking'), 900);
-    const nb = room.querySelector('[data-a="trNext"],[data-a="trClose"].ok'); if (nb) nb.focus();
+    const nb = room.querySelector('[data-a="trNext"],[data-a="trStart"],[data-a="trClose"].ok'); if (nb) nb.focus();
+  }
+  // 📖 before the first lesson of a topic: a short lesson from zero
+  function needsLearn(id) {
+    const st = GM.sk(id);
+    return !!MQ.learnOf && !!MQ.learnOf(id) && !(S().learned || {})[id] && st.lvl === 0 && !st.total;
+  }
+  function learnRoom(id) {
+    const L = MQ.learnOf && MQ.learnOf(id); if (!L) return startLesson(id, true);
+    closeSheet();
+    TR = { mode: 'learn', learn: L, sk: MQ.skillById[id], id, i: 0 };
+    teachRoom();
   }
 
   // Pi "talks" (Pi language chirps) while the steps appear one by one
@@ -2984,6 +3025,7 @@
     secretOk() {
       const i = document.getElementById('sc'); if (!i) return;
       const r = GM.redeemCode(i.value);
+      if (r.ok && r.gems && r.pick) { closeSheet(); render(); sfx.win(); confetti(120); giftPickSheet(r.gems); return; }
       if (r.ok && r.gems) {
         closeSheet(); render(); sfx.win(); confetti(120);
         sheet('<div style="text-align:center"><div style="font-size:64px">🎁</div><h2 style="margin:4px 0">קיבלת מתנה!</h2><div style="font-size:34px;font-weight:800;color:#0891b2">+' + r.gems + ' 💎</div><p class="mini">מתנה מהיוצר של מתמטיקוויסט 💙</p><button class="btn gold" data-a="closeSheet">תודה! 🎉</button></div>', true);
@@ -3478,12 +3520,40 @@
   act.trNext = () => { if (TR) { TR.i++; sfx.tap(); teachRoom(); } };
   act.trBack = () => { if (TR) { TR.i = Math.max(0, TR.i - 1); sfx.tap(); teachRoom(); } };
   act.trClose = () => { const r = document.getElementById('teachRoom'); if (r) r.remove(); };
+  act.trSkip = () => { if (!TR) return; const k = trSlides().findIndex((x) => x.back); if (k >= 0) { TR.i = k; sfx.tap(); teachRoom(); } };
+  act.trStart = () => {
+    if (!TR || TR.mode !== 'learn') return act.trClose();
+    const id = TR.id; S().learned = S().learned || {}; S().learned[id] = 1; GM.save();
+    act.trClose(); TR = null; startLesson(id, true);
+  };
+  act.learn = (v) => { if (MQ.skillById[v]) learnRoom(v); };
+  /* 🎁 a gift code that lets you choose ONE skin */
+  function giftPickSheet(gems) {
+    const s = S(), list = GM.giftSkins().filter((x) => !s.owned.includes(x.id));
+    sheet('<div style="text-align:center"><div style="font-size:54px">🎁</div><h2 style="margin:2px 0">קיבלת מתנה!</h2>' +
+      (gems ? '<div style="font-size:30px;font-weight:800;color:#0891b2">+' + gems + ' 💎</div>' : '') +
+      '<p><b>ועוד: בחר סקין אחד שאתה רוצה!</b> 😍<br><span class="mini">רק אחד — תבחר טוב</span></p></div>' +
+      '<div class="skin-grid gift-grid">' + list.map((x) => '<div class="skin-card" data-a="giftSkin" data-v="' + x.id + '"><div class="sc-pic">' + mascot(64, 'happy', 'hat_none', x.id) + '</div><b>' + x.n + '</b>' + rarityTag(x.r, x.id) + '<small>לבחור</small></div>').join('') + '</div>', true);
+  }
+  act.giftSkin = (v) => {
+    const x = GM.skinInfo(v); if (!x) return;
+    sheet('<div style="text-align:center">' + mascot(120, 'star', 'hat_none', v) + '<h3 style="margin:6px 0">לבחור את ' + x.n + '?</h3>' + rarityTag(x.r, v) +
+      '<p class="mini">אפשר לבחור רק סקין אחד</p><div class="grid2"><button class="btn ghost" data-a="giftBack">חזרה</button><button class="btn gold" data-a="giftTake" data-v="' + v + '">כן, אותו! ✨</button></div></div>', true);
+  };
+  act.giftBack = () => giftPickSheet(0);
+  act.giftTake = (v) => {
+    if (!GM.giftPickSkin(v)) return closeSheet();
+    closeSheet(); render(); sfx.win(); confetti(140); fireworks(3);
+    sheet('<div style="text-align:center">' + mascot(130, 'star', undefined, v) + '<h3>' + GM.skinInfo(v).n + ' שלך! 🎉</h3><p class="mini">פאי כבר לובש אותו. הוא מחכה לך ב🎒 תיק הגב</p><button class="btn gold" data-a="closeSheet">יש! 🎉</button></div>', true);
+  };
+  // a choice that was not made yet (the window was closed) is offered again after start
+  if (S().giftPick) setTimeout(() => { if (!session && !document.getElementById('ovl') && S().giftPick) giftPickSheet(0); }, 2500);
   // keyboard: Enter / ← next, → back, Esc close (only while the classroom is open)
   document.addEventListener('keydown', (e) => {
     if (!document.getElementById('teachRoom')) return;
     if (e.key === 'Escape') act.trClose();
     else if (e.key === 'ArrowRight') act.trBack();
-    else if (e.key === 'Enter' || e.key === 'ArrowLeft' || e.key === ' ') { const b = document.querySelector('#teachRoom [data-a="trNext"]'); b ? act.trNext() : act.trClose(); }
+    else if (e.key === 'Enter' || e.key === 'ArrowLeft' || e.key === ' ') { const b = document.querySelector('#teachRoom [data-a="trNext"]'); b ? act.trNext() : document.querySelector('#teachRoom [data-a="trStart"]') ? act.trStart() : act.trClose(); }
     else return;
     e.preventDefault(); e.stopImmediatePropagation();
   }, true);

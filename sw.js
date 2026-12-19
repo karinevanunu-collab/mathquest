@@ -1,6 +1,6 @@
 /* Offline support: always try the network first, fall back to the cache when offline */
-const CACHE = 'mathquest-v45';
-const FILES = ['./', './index.html', './css/style.css', './js/core.js', './js/curriculum.js', './js/engine.js', './js/game.js', './js/scratch.js', './js/ui.js',
+const CACHE = 'mathquest-v46';
+const FILES = ['./', './index.html', './css/style.css', './js/core.js', './js/curriculum.js', './js/learn.js', './js/engine.js', './js/game.js', './js/scratch.js', './js/ui.js',
   './icon.svg', './icon-180.png', './icon-192.png', './icon-512.png', './manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {

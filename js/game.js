@@ -217,8 +217,15 @@
   }
   /* gift codes: gems, once per device, only until a set time */
   const GIFT_CODES = {
-    '63ba794f': { gems: 1000, until: Date.parse('2026-12-07T14:15:00+02:00') }   // Ari's gift to friends, for one hour
+    '63ba794f': { gems: 1000, until: Date.parse('2026-12-07T14:15:00+02:00') },   // Ari's gift to friends, for one hour
+    'e662ebcb': { gems: 1000, pick: true, until: Date.parse('2026-12-19T12:35:00+02:00') }   // 1000 gems + one skin you choose, for one hour
   };
+  // skins a gift code may let you choose from (the chest skins — not the secret, streak, event or invite ones)
+  const giftSkins = () => SKIN_INFO.filter((x) => !x.secret && !x.streak && !x.invite && !x.event);
+  function giftPickSkin(id) {
+    if (!S.giftPick || !giftSkins().some((x) => x.id === id) || S.owned.includes(id)) return false;
+    S.giftPick = 0; S.owned.push(id); S.skin = id; save(); return true;
+  }
   function redeemCode(code) {
     const hash = codeHash(String(code || '').toUpperCase().replace(/\s+/g, ''));
     const gift = GIFT_CODES[hash];
@@ -226,8 +233,10 @@
       S.usedGifts = S.usedGifts || [];
       if (S.usedGifts.includes(hash)) return { ok: false, msg: 'כבר השתמשת בקוד הזה 🎁' };
       if (Date.now() > gift.until) return { ok: false, msg: 'הזמן של הקוד הזה נגמר ⏰' };
-      S.usedGifts.push(hash); S.gems += gift.gems; save();
-      return { ok: true, gems: gift.gems };
+      S.usedGifts.push(hash); S.gems += gift.gems;
+      if (gift.pick && giftSkins().some((x) => !S.owned.includes(x.id))) S.giftPick = 1;   // the choice waits until it is made
+      save();
+      return { ok: true, gems: gift.gems, pick: !!S.giftPick };
     }
     const id = SECRET_CODES[hash];
     if (!id) return { ok: false, msg: 'הקוד לא נכון 🤔' };
@@ -677,7 +686,7 @@
     get S() { return S; }, save, today, dayDiff, playerLevel, lvlStart, sk, skillsOf, worldUnlocked, GATE_N, GATE_PASS, GATE_PRIZE, gateReady, gatePassed, gateResult, skillUnlocked, worldProgress, currentSkill, setStartWorld, statsPing, statsNewPlayer, track,
     refreshStreak, ensureQuests, questInfo, ACH, SHOP, buy, boostOn, multFor, addXp, todayXp, recordAnswer, finishLesson, finishLightning,
     applyPlacement, exportCode, importCode, reset, checkAch, MAX_LVL, LESSONS_PER_LVL, LESSON_LEN, GOAL_GEMS,
-    RARITY, SKIN_INFO, skinInfo, CHESTS, openChest, redeemCode, codeHash,
+    RARITY, SKIN_INFO, skinInfo, CHESTS, openChest, redeemCode, codeHash, giftSkins, giftPickSkin,
     seasonEvent, nextEvent, buyEventSkin, WHEEL, wheelReady, spinWheel, BOSSES, BOSS_HITS, BOSS_HEARTS, BOSS_PRIZE, BOSS_AGAIN, bossReady, bossBeaten, bossWin,
     PET_HATCH, PET_STAGES, pet, feedPet, PET_KINDS, PET_FOOD, PET_ACC, petKind, petEmoji, petStageName, petHappy, petTreat, petPat, petBuyAcc, petSetKind, puzzleToday, answerPuzzle
   };
